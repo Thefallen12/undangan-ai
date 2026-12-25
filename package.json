@@ -4,11 +4,10 @@
     "private": true,
     "scripts": {
         "dev": "next dev",
-        "build": "next build",
+        "build": "prisma generate --config prisma7.config.ts && next build",
         "start": "next start"
     },
     "dependencies": {
-        "@imgly/background-removal-node": "^1.4.5",
         "@prisma/adapter-pg": "^7.10.1",
         "@prisma/client": "^7.10.1",
         "@react-three/drei": "^10.7.9",
@@ -23,19 +22,16 @@
         "next": "^16.5.3",
         "pg": "^8.23.1",
         "postcss": "^8.5.35",
+        "prisma": "^7.10.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "sharp": "^0.35.6",
         "tailwindcss": "^4.3.5",
         "three": "^0.188.0",
         "typescript": "^7.1.2"
     },
-    "overrides": {
-        "sharp": "^0.35.6"
-    },
     "devDependencies": {
         "@types/pg": "^8.23.1",
-        "prisma": "^7.10.1",
+        "sharp": "^0.35.6",
         "tsx": "^4.23.16"
     }
 }
