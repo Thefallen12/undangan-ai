@@ -79,6 +79,10 @@ export const WEDDING = {
   targetDateIso: "2027-01-30T10:00:00+07:00",
   coupleShort: "Angga & Isra",
   heroTagline: ["Meniti langkah bersama", "dalam ikatan suci pernikahan."],
+  greeting: {
+    heading: "Assalamu’alaikum Warahmatullahi Wabarakatuh",
+    body: "Dengan memohon rahmat dan ridho Allah SWT, tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri dan memberikan doa restu pada acara pernikahan kami:",
+  },
   closingQuote:
     "Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir untuk memberikan doa restu.",
   verse: {
@@ -129,7 +133,7 @@ export const WEDDING = {
     shortName: "Isra",
     fullName: "Isra Raini",
     childOrder: "Putri dari",
-    fatherName: "Bapak Ismail Manyak",
+    fatherName: "Bapak Ismail",
     motherName: "Ibu Zubaidah",
     quote:
       "Cinta yang tumbuh dalam doa dan kelembutan akan selalu menemukan jalannya untuk mekar sepanjang usia.",

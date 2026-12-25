@@ -33,21 +33,63 @@ export default function CrystalHUD({ active, dateDisplay, dateShort, onOpenProfi
         </div>
       </div>
 
+      {/* Centered Islamic Wedding Greeting — sits cleanly above both Crystal 01 & Crystal 02 */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-[9.8%] md:top-[2.8%] lg:top-[3.0%] flex justify-center px-6 md:px-10 transition-all duration-700 ease-out"
+        style={{
+          transform: show ? "translateY(0)" : "translateY(10px)",
+          opacity: show ? 1 : 0,
+        }}
+      >
+        <div
+          className="relative w-full max-w-[560px] md:max-w-[760px] lg:max-w-[840px] text-center"
+          style={{
+            background:
+              "radial-gradient(ellipse 72% 85% at 50% 45%, rgba(16,8,3,0.68) 0%, rgba(16,8,3,0.34) 55%, rgba(16,8,3,0) 100%)",
+          }}
+        >
+          <div
+            className="font-serif-text italic font-medium leading-[1.15] tracking-[0.02em] gold-text"
+            style={{
+              fontSize: "clamp(15px, 1.55vw, 22px)",
+              filter: "drop-shadow(0 2px 10px rgba(8,2,2,0.96))",
+            }}
+          >
+            {WEDDING.greeting.heading}
+          </div>
+          <p
+            className="mt-1 md:mt-0.5 font-serif-text text-[#f4e5c4]/92 leading-[1.35] md:leading-[1.32]"
+            style={{
+              fontSize: "clamp(10.5px, 0.84vw, 12.5px)",
+              textShadow: "0 2px 12px rgba(6,2,2,0.98), 0 1px 4px rgba(0,0,0,0.95)",
+            }}
+          >
+            {WEDDING.greeting.body}
+          </p>
+          {/* Minimal antique-gold hairline & diamond divider */}
+          <div className="mt-2 md:mt-1.5 flex items-center justify-center gap-2.5" aria-hidden>
+            <span className="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#e8c77f]/65" />
+            <span className="h-1.5 w-1.5 rotate-45 border border-[#f2d68f]/75 bg-[#e8c77f]/25" />
+            <span className="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#e8c77f]/65" />
+          </div>
+        </div>
+      </div>
+
       {/* Animated Leader Line + Label — Top Left (reaches the crystal edge cleanly without touching text) */}
       <div
-        className="absolute left-[6%] top-[14%] md:left-[6%] md:top-[20%] lg:left-[7.5%] transition-all duration-700 ease-out"
+        className="absolute left-[6%] top-[22.2%] md:left-[4.8%] md:top-[20.5%] lg:left-[6.2%] md:max-w-[28%] transition-all duration-700 ease-out"
         style={{
           transform: show ? "translateY(0)" : "translateY(14px)",
           opacity: show ? 1 : 0,
         }}
       >
-        <div className="font-serif-display text-[11px] md:text-[12px] tracking-[0.28em] text-[#e6c37d]/85 uppercase">
+        <div className="font-serif-display text-[10.5px] md:text-[12px] tracking-[0.26em] md:tracking-[0.28em] text-[#e6c37d]/85 uppercase">
           {person.indexLabel} / {person.roleLabel}
         </div>
-        <div className="mt-1 font-serif-display text-[22px] sm:text-[26px] md:text-[34px] font-medium tracking-[0.06em] gold-text">
+        <div className="mt-1 font-serif-display text-[20px] sm:text-[26px] md:text-[28px] lg:text-[32px] leading-[1.12] font-medium tracking-[0.05em] md:tracking-[0.06em] gold-text">
           {person.fullName}
         </div>
-        <div className="mt-1 font-serif-text italic text-[14px] md:text-[16px] text-[#ecd8b0]/78">
+        <div className="mt-1 font-serif-text italic text-[13px] md:text-[15.5px] text-[#ecd8b0]/82">
           {person.childOrder} {person.fatherName}
         </div>
         <div className="mt-2 hidden md:flex items-center gap-3 font-mono text-[9px] tracking-[0.22em] text-[#e0bf7a]/48 uppercase">

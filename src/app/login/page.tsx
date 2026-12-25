@@ -146,8 +146,12 @@ export default async function LoginPage({
               <img
                 src="/assets/couple_mobile.webp"
                 alt="Angga & Isra"
-                className="absolute bottom-[-8%] left-[56%] h-[96%] w-auto max-w-none -translate-x-1/2 object-contain"
+                className="absolute w-auto max-w-none object-contain"
                 style={{
+                  left: "56%",
+                  bottom: "-8%",
+                  height: "96%",
+                  transform: "translateX(-50%)",
                   filter: "drop-shadow(0 12px 24px rgba(34,18,6,0.38))",
                 }}
               />

@@ -204,86 +204,154 @@ const Overlay = forwardRef<OverlayHandle, Props>(function Overlay({ mode, sw, sh
             }}
           />
         )}
-        <div
-          data-par="8"
-          className="absolute"
-          style={sty(
-            L
-              ? { left: "4.8%", bottom: "6.4%" }
-              : { left: "6%", right: "6%", bottom: "max(182px, calc(env(safe-area-inset-bottom, 0px) + 172px))", textAlign: "center" },
-          )}
-        >
-          <div
-            data-fade
-            className="cream-text font-serif-text italic"
-            style={{
-              fontSize: L ? fs.foot : 4.25 * u,
-              lineHeight: 1.24,
-              ...(portrait ? { textShadow: "0 2px 14px rgba(8,2,2,0.98), 0 0 22px rgba(14,4,3,0.94)" } : {}),
-            }}
-          >
-            Meniti langkah bersama<br />dalam ikatan suci pernikahan.
-          </div>
-        </div>
+        {/* bottom left tagline + bottom right guest block */}
+        {L ? (
+          <>
+            <div
+              data-par="8"
+              className="absolute"
+              style={sty({ left: "4.8%", bottom: "6.4%" })}
+            >
+              <div
+                data-fade
+                className="cream-text font-serif-text italic"
+                style={{
+                  fontSize: fs.foot,
+                  lineHeight: 1.24,
+                }}
+              >
+                Meniti langkah bersama<br />dalam ikatan suci pernikahan.
+              </div>
+            </div>
 
-        {/* bottom right (desktop) / lower center below quote (mobile 9:16 reference) */}
-        <div
-          data-par="8"
-          className="absolute text-right"
-          style={sty(
-            L
-              ? { right: "4.0%", bottom: "4.0%", width: "22%" }
-              : { left: "8%", right: "8%", bottom: "max(106px, calc(env(safe-area-inset-bottom, 0px) + 96px))", textAlign: "center" },
-          )}
-        >
+            <div
+              data-par="8"
+              className="absolute text-right"
+              style={sty({ right: "4.0%", bottom: "4.0%", width: "22%" })}
+            >
+              <div
+                data-fade
+                className="cream-text font-serif-text italic"
+                style={{
+                  fontSize: 2.05 * u,
+                  lineHeight: 1.24,
+                  textShadow: "0 2px 12px rgba(8,2,2,0.98), 0 0 20px rgba(14,4,3,0.94), 0 1px 3px rgba(0,0,0,0.98)",
+                }}
+              >
+                Kepada Yth.<br />
+                <span style={{ display: "inline-block", maxWidth: "100%", overflowWrap: "anywhere" }}>{guestLine}</span>
+                {guestLocation && (
+                  <>
+                    <br />
+                    <span
+                      style={{
+                        display: "inline-block",
+                        maxWidth: "100%",
+                        overflowWrap: "anywhere",
+                        fontSize: "0.74em",
+                        lineHeight: 1.15,
+                        marginTop: "0.22em",
+                      }}
+                    >
+                      {(() => {
+                        const location = guestLocation.replace(/^(di|d\.i\.?)\s+/i, "").trim();
+                        const formatted = location
+                          ? location.charAt(0).toLocaleUpperCase("id-ID").concat(location.slice(1))
+                          : location;
+                        return `Di ${formatted}`;
+                      })()}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div
+                data-fade
+                style={{
+                  width: "88%",
+                  marginLeft: "auto",
+                  marginRight: 0,
+                  marginTop: "0.35em",
+                  filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.85))",
+                }}
+              >
+                <img src="/assets/hero_flourish.webp" alt="" aria-hidden className="block w-full object-contain" draggable={false} />
+              </div>
+            </div>
+          </>
+        ) : (
           <div
-            data-fade
-            className="cream-text font-serif-text italic"
+            data-par="8"
+            className="absolute left-0 right-0 flex flex-col items-center text-center"
             style={{
-              fontSize: L ? 2.05 * u : 4.25 * u,
-              lineHeight: 1.24,
-              textShadow: "0 2px 12px rgba(8,2,2,0.98), 0 0 20px rgba(14,4,3,0.94), 0 1px 3px rgba(0,0,0,0.98)",
+              bottom: "max(114px, calc(env(safe-area-inset-bottom, 0px) + 104px))",
+              paddingLeft: "7%",
+              paddingRight: "7%",
+              gap: "10px",
+              background:
+                "radial-gradient(ellipse 95% 88% at 50% 56%, rgba(16,6,4,0.68) 0%, rgba(16,6,4,0.42) 52%, rgba(16,6,4,0) 100%)",
+              paddingTop: "14px",
+              paddingBottom: "6px",
             }}
           >
-            Kepada Yth.<br />
-            <span style={{ display: "inline-block", maxWidth: "100%", overflowWrap: "anywhere" }}>{guestLine}</span>
-            {guestLocation && (
-              <>
-                <br />
-                <span
-                  style={{
-                    display: "inline-block",
-                    maxWidth: "100%",
-                    overflowWrap: "anywhere",
-                    fontSize: L ? "0.74em" : "0.72em",
-                    lineHeight: 1.15,
-                    marginTop: "0.22em",
-                  }}
-                >
-                  {(() => {
-                    const location = guestLocation.replace(/^(di|d\.i\.?)\s+/i, "").trim();
-                    const formatted = location
-                      ? location.charAt(0).toLocaleUpperCase("id-ID").concat(location.slice(1))
-                      : location;
-                    return `Di ${formatted}`;
-                  })()}
-                </span>
-              </>
-            )}
+            <div
+              data-fade
+              className="cream-text font-serif-text italic"
+              style={{
+                fontSize: 4.15 * u,
+                lineHeight: 1.24,
+                textShadow: "0 2px 14px rgba(8,2,2,0.98), 0 0 22px rgba(14,4,3,0.96), 0 1px 4px rgba(0,0,0,0.98)",
+              }}
+            >
+              Meniti langkah bersama<br />dalam ikatan suci pernikahan.
+            </div>
+
+            <div data-fade className="flex flex-col items-center w-full">
+              <div
+                className="cream-text font-serif-text italic"
+                style={{
+                  fontSize: 4.15 * u,
+                  lineHeight: 1.24,
+                  textShadow: "0 2px 14px rgba(8,2,2,0.98), 0 0 22px rgba(14,4,3,0.96), 0 1px 4px rgba(0,0,0,0.98)",
+                }}
+              >
+                Kepada Yth.<br />
+                <span style={{ display: "inline-block", maxWidth: "100%", overflowWrap: "anywhere" }}>{guestLine}</span>
+                {guestLocation && (
+                  <>
+                    <br />
+                    <span
+                      style={{
+                        display: "inline-block",
+                        maxWidth: "100%",
+                        overflowWrap: "anywhere",
+                        fontSize: "0.74em",
+                        lineHeight: 1.18,
+                        marginTop: "0.18em",
+                      }}
+                    >
+                      {(() => {
+                        const location = guestLocation.replace(/^(di|d\.i\.?)\s+/i, "").trim();
+                        const formatted = location
+                          ? location.charAt(0).toLocaleUpperCase("id-ID").concat(location.slice(1))
+                          : location;
+                        return `Di ${formatted}`;
+                      })()}
+                    </span>
+                  </>
+                )}
+              </div>
+              <div
+                style={{
+                  width: "58%",
+                  marginTop: "0.35em",
+                  filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.9))",
+                }}
+              >
+                <img src="/assets/hero_flourish.webp" alt="" aria-hidden className="block w-full object-contain" draggable={false} />
+              </div>
+            </div>
           </div>
-          <div
-            data-fade
-            style={{
-              width: L ? "88%" : "58%",
-              marginLeft: "auto",
-              marginRight: portrait ? "auto" : 0,
-              marginTop: "0.35em",
-              filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.85))",
-            }}
-          >
-            <img src="/assets/hero_flourish.webp" alt="" aria-hidden className="block w-full object-contain" draggable={false} />
-          </div>
-        </div>
+        )}
 
         {/* button: user's exact engraved antique-gold notched BUKA UNDANGAN plaque */}
         <div
