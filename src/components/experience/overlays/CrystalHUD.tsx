@@ -33,35 +33,39 @@ export default function CrystalHUD({ active, dateDisplay, dateShort, onOpenProfi
         </div>
       </div>
 
+      {/* Subtle borderless feathered top vignette so the centered greeting reads cleanly with zero box edges */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[18%] hidden md:block"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(16,8,3,0.72) 0%, rgba(16,8,3,0.42) 52%, rgba(16,8,3,0) 100%)",
+        }}
+      />
+
       {/* Centered Islamic Wedding Greeting — sits cleanly above both Crystal 01 & Crystal 02 */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-[9.8%] md:top-[2.8%] lg:top-[3.0%] flex justify-center px-6 md:px-10 transition-all duration-700 ease-out"
+        className="pointer-events-none absolute inset-x-0 top-[9.8%] md:top-[2.8%] lg:top-[3.0%] flex justify-center px-6 md:px-0 transition-all duration-700 ease-out"
         style={{
           transform: show ? "translateY(0)" : "translateY(10px)",
           opacity: show ? 1 : 0,
         }}
       >
-        <div
-          className="relative w-full max-w-[560px] md:max-w-[760px] lg:max-w-[840px] text-center"
-          style={{
-            background:
-              "radial-gradient(ellipse 72% 85% at 50% 45%, rgba(16,8,3,0.68) 0%, rgba(16,8,3,0.34) 55%, rgba(16,8,3,0) 100%)",
-          }}
-        >
+        <div className="w-full max-w-[540px] lg:max-w-[620px] text-center">
           <div
-            className="font-serif-text italic font-medium leading-[1.15] tracking-[0.02em] gold-text"
+            className="font-serif-text italic font-medium leading-[1.16] tracking-[0.02em] gold-text"
             style={{
-              fontSize: "clamp(15px, 1.55vw, 22px)",
+              fontSize: "clamp(15px, 1.48vw, 22px)",
               filter: "drop-shadow(0 2px 10px rgba(8,2,2,0.96))",
             }}
           >
             {WEDDING.greeting.heading}
           </div>
           <p
-            className="mt-1 md:mt-0.5 font-serif-text text-[#f4e5c4]/92 leading-[1.35] md:leading-[1.32]"
+            className="mt-1 md:mt-0.5 font-serif-text text-[#f4e5c4]/92 leading-[1.35] md:leading-[1.34]"
             style={{
-              fontSize: "clamp(10.5px, 0.84vw, 12.5px)",
-              textShadow: "0 2px 12px rgba(6,2,2,0.98), 0 1px 4px rgba(0,0,0,0.95)",
+              fontSize: "clamp(10.5px, 0.85vw, 12.5px)",
+              textShadow: "0 2px 12px rgba(6,2,2,0.98), 0 1px 4px rgba(0,0,0,0.98)",
             }}
           >
             {WEDDING.greeting.body}
