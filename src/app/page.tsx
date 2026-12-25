@@ -2,7 +2,7 @@ import WeddingExperience from "@/components/experience/WeddingExperience";
 import { prisma } from "@/lib/prisma";
 import { isAdminSessionValid } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
-import type { EventDetail, GiftAccount, WishEntry } from "@/data/wedding";
+import type { EventDetail, GalleryPhoto, GiftAccount, WishEntry } from "@/data/wedding";
 import { WEDDING } from "@/data/wedding";
 
 function formatWishDate(date: Date): string {
@@ -131,7 +131,7 @@ export default async function Page({
   let guestName: string | null = null;
   let guestLocation: string | null = null;
 
-  const [dbWishes, dbGifts, dbEvents] = await Promise.all([
+  const [dbWishes, dbGifts, dbEvents, dbPhotos] = await Promise.all([
     prisma.wish.findMany({
       where: { sender },
       orderBy: { createdAt: "desc" },
@@ -144,6 +144,10 @@ export default async function Page({
     prisma.event.findMany({
       where: { sender, active: true },
       orderBy: { startAt: "asc" },
+    }),
+    prisma.galleryPhoto.findMany({
+      where: { sender, active: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     }),
   ]);
 
@@ -197,6 +201,18 @@ export default async function Page({
         }))
       : defaultGiftsForSender(sender);
 
+  const initialGallery: GalleryPhoto[] =
+    dbPhotos.length > 0
+      ? dbPhotos.map((p) => ({
+          id: p.id,
+          src: p.src,
+          caption: p.caption,
+          aspect: (["portrait", "landscape", "square"].includes(p.aspect)
+            ? p.aspect
+            : "portrait") as GalleryPhoto["aspect"],
+        }))
+      : WEDDING.gallery;
+
   const customEvents: EventDetail[] = dbEvents.map((e, i) => {
     const startTime = e.startAt.toLocaleTimeString("id-ID", {
       hour: "2-digit",
@@ -244,6 +260,7 @@ export default async function Page({
         invitationCode={sender}
         initialWishes={initialWishes}
         initialGifts={initialGifts}
+        initialGallery={initialGallery}
         dbEvents={customEvents}
       />
     </main>

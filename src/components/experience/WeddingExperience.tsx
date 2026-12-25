@@ -8,7 +8,7 @@ import { getLayout } from "@/components/hero/layout";
 import { loadAssets, type Assets } from "@/components/hero/assets";
 import Overlay, { type OverlayHandle } from "@/components/hero/Overlay";
 import { ambientMusic } from "@/lib/audio";
-import type { EventDetail, GiftAccount, PersonProfile, WishEntry } from "@/data/wedding";
+import type { EventDetail, GalleryPhoto, GiftAccount, PersonProfile, WishEntry } from "@/data/wedding";
 import { expState, type SectionId } from "./state";
 import CinematicLoader from "./CinematicLoader";
 import PersistentChrome from "./PersistentChrome";
@@ -60,6 +60,7 @@ export default function WeddingExperience({
   invitationCode = "201",
   initialWishes,
   initialGifts,
+  initialGallery,
   dbEvents,
 }: {
   initialGuest?: string | null;
@@ -69,6 +70,7 @@ export default function WeddingExperience({
   invitationCode?: "201" | "202";
   initialWishes?: WishEntry[];
   initialGifts?: GiftAccount[];
+  initialGallery?: GalleryPhoto[];
   dbEvents?: EventDetail[];
 } = {}) {
   const vp = useViewport();
@@ -502,6 +504,7 @@ export default function WeddingExperience({
         guestName={guest}
         initialWishes={initialWishes}
         gifts={initialGifts}
+        gallery={initialGallery}
         onClose={() => {
           ambientMusic.playModalClose();
           setModal(null);

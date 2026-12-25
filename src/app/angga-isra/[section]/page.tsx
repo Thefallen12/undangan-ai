@@ -4,17 +4,19 @@ import {
   addEvent,
   addGift,
   addGuest,
-  addPhoto,
   deleteEvent,
   deleteGift,
   deleteGuest,
   deletePhoto,
   deleteSetting,
   deleteWish,
+  movePhotoOrder,
   saveSetting,
+  seedDefaultGallery,
 } from "../actions";
 import WhatsAppGuestLink from "../WhatsAppGuestLink";
 import GuestLinkManager from "../GuestLinkManager";
+import GalleryUploadForm from "../GalleryUploadForm";
 import { getAdminUsername } from "@/lib/admin-auth";
 
 const META: Record<string, { title: string; subtitle: string }> = {
@@ -424,76 +426,125 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   if (section === "galeri") {
-    const photos = await prisma.galleryPhoto.findMany({ where: { sender }, orderBy: { sortOrder: "asc" } });
+    const photos = await prisma.galleryPhoto.findMany({
+      where: { sender },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    });
     return (
-      <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${photos.length} Foto · ${ownerBadge}`}>
-        <form
-          action={addPhoto}
-          className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-4"
-        >
-          <Field name="src" label="Path / URL Gambar" required placeholder="/assets/galeri/galeri-01.webp" />
-          <Field name="caption" label="Caption" required placeholder="Momen Bahagia" />
-          <label className={labelClass}>
-            Aspect
-            <select name="aspect" className={fieldClass} defaultValue="portrait">
-              <option value="portrait">Portrait</option>
-              <option value="landscape">Landscape</option>
-              <option value="square">Square</option>
-            </select>
-          </label>
-          <Field name="sortOrder" label="Urutan" type="number" defaultValue="0" />
-          <div className="md:col-span-4 flex justify-end">
-            <Submit>Tambah Foto</Submit>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d8b068]/24 bg-[#1c1008]/78 px-4 py-3 text-[12px]">
+          <div className="flex items-center gap-2 text-[#eed9a6]">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                photos.length > 0
+                  ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                  : "bg-amber-400"
+              }`}
+            />
+            {photos.length > 0
+              ? `Terhubung langsung ke undangan (${photos.length} foto aktif dari database)`
+              : "Database kosong — undangan sementara menampilkan 6 foto bawaan"}
           </div>
-        </form>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-[13px]">
-            <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
-              <tr>
-                {["Pratinjau", "Caption", "Path / URL", "Aspect", "Urutan", "Aksi"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#d8b068]/12">
-              {photos.map((photo) => (
-                <tr key={photo.id} className="transition hover:bg-[#2c1b0d]/40">
-                  <td className="px-4 py-3 align-middle">
-                    <div className="h-14 w-14 overflow-hidden rounded-lg border border-[#d8b068]/30 bg-[#140b06]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={photo.src} alt={photo.caption} className="h-full w-full object-cover" />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 align-middle font-medium text-[#f8e7be]">{photo.caption}</td>
-                  <td className="px-4 py-3 align-middle max-w-[260px] truncate font-mono text-[11px] text-[#d8bd86]/78">
-                    {photo.src}
-                  </td>
-                  <td className="px-4 py-3 align-middle">
-                    <span className="inline-flex rounded-full border border-[#d8b068]/30 bg-[#28180c]/75 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#ebd092]">
-                      {photo.aspect}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-middle font-mono text-[12px] text-[#e7cf9a]/85">
-                    {photo.sortOrder}
-                  </td>
-                  <td className="px-4 py-3 align-middle">
-                    <DeleteButton action={deletePhoto} id={photo.id} />
-                  </td>
-                </tr>
-              ))}
-              {photos.length === 0 && (
-                <EmptyRow
-                  colSpan={6}
-                  message="Belum ada foto kustom di database. Undangan saat ini memakai koleksi galeri bawaan."
-                />
-              )}
-            </tbody>
-          </table>
+          {photos.length === 0 && (
+            <form action={seedDefaultGallery}>
+              <button
+                type="submit"
+                className="cursor-pointer whitespace-nowrap rounded-lg border border-[#e3c076]/55 bg-[#382311] px-3 py-1.5 font-serif-display text-[10px] tracking-[0.14em] text-[#fae6b4] uppercase transition hover:bg-[#4a2f17]"
+              >
+                Muat 6 Foto Bawaan
+              </button>
+            </form>
+          )}
         </div>
-      </SectionCard>
+
+        <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${photos.length} Foto · ${ownerBadge}`}>
+          <GalleryUploadForm nextOrder={photos.length + 1} />
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-left text-[13px]">
+              <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+                <tr>
+                  {["Pratinjau", "Caption", "Sumber", "Aspect", "Urutan", "Aksi"].map((h) => (
+                    <th key={h} className="px-4 py-3 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#d8b068]/12">
+                {photos.map((photo, idx) => {
+                  const isUpload = photo.src.startsWith("data:");
+                  return (
+                    <tr key={photo.id} className="transition hover:bg-[#2c1b0d]/40">
+                      <td className="px-4 py-3 align-middle">
+                        <div className="h-16 w-14 overflow-hidden rounded-lg border border-[#d8b068]/35 bg-[#140b06]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photo.src} alt={photo.caption} className="h-full w-full object-cover object-top" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 align-middle font-medium text-[#f8e7be]">{photo.caption}</td>
+                      <td className="px-4 py-3 align-middle max-w-[240px]">
+                        {isUpload ? (
+                          <span className="inline-flex rounded-full border border-emerald-400/35 bg-emerald-950/45 px-2.5 py-0.5 font-mono text-[10px] text-emerald-200">
+                            Upload DB
+                          </span>
+                        ) : (
+                          <span className="block truncate font-mono text-[11px] text-[#d8bd86]/78" title={photo.src}>
+                            {photo.src}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 align-middle">
+                        <span className="inline-flex rounded-full border border-[#d8b068]/30 bg-[#28180c]/75 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#ebd092]">
+                          {photo.aspect}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 align-middle">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-5 font-mono text-[12px] text-[#e7cf9a]/90">{photo.sortOrder}</span>
+                          <form action={movePhotoOrder}>
+                            <input type="hidden" name="id" value={photo.id} />
+                            <input type="hidden" name="dir" value="up" />
+                            <button
+                              type="submit"
+                              disabled={idx === 0}
+                              title="Geser ke atas"
+                              className="cursor-pointer rounded border border-[#d8b068]/28 bg-[#211309] px-1.5 py-0.5 text-[11px] text-[#e5c989] transition hover:border-[#f0cf84] disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              ↑
+                            </button>
+                          </form>
+                          <form action={movePhotoOrder}>
+                            <input type="hidden" name="id" value={photo.id} />
+                            <input type="hidden" name="dir" value="down" />
+                            <button
+                              type="submit"
+                              disabled={idx === photos.length - 1}
+                              title="Geser ke bawah"
+                              className="cursor-pointer rounded border border-[#d8b068]/28 bg-[#211309] px-1.5 py-0.5 text-[11px] text-[#e5c989] transition hover:border-[#f0cf84] disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              ↓
+                            </button>
+                          </form>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 align-middle">
+                        <DeleteButton action={deletePhoto} id={photo.id} />
+                      </td>
+                    </tr>
+                  );
+                })}
+                {photos.length === 0 && (
+                  <EmptyRow
+                    colSpan={6}
+                    message='Belum ada foto di database. Klik "Muat 6 Foto Bawaan" di atas atau unggah foto baru.'
+                  />
+                )}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+      </div>
     );
   }
 

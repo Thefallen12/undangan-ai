@@ -27,6 +27,7 @@ type Props = {
   guestName?: string | null;
   initialWishes?: WishEntry[];
   gifts?: GiftAccount[];
+  gallery?: GalleryPhoto[];
   onClose: () => void;
 };
 
@@ -112,6 +113,7 @@ export default function Modals({
   guestName,
   initialWishes,
   gifts,
+  gallery,
   onClose,
 }: Props) {
   const [lightbox, setLightbox] = useState<GalleryPhoto | null>(null);
@@ -572,11 +574,18 @@ export default function Modals({
                   </button>
                 );
 
-                const [featured, ...rest] = WEDDING.gallery;
+                const galleryPhotos = gallery && gallery.length > 0 ? gallery : WEDDING.gallery;
+                const [featured, ...rest] = galleryPhotos;
                 const coupleTrio = rest.slice(0, 3);
                 const soloPair = rest.slice(3, 5);
 
-                if (featured && featured.aspect === "landscape" && coupleTrio.length === 3 && soloPair.length === 2) {
+                if (
+                  galleryPhotos.length === 6 &&
+                  featured &&
+                  featured.aspect === "landscape" &&
+                  coupleTrio.length === 3 &&
+                  soloPair.length === 2
+                ) {
                   return (
                     <div className="mt-6 space-y-3 sm:space-y-4">
                       {/* Row 1: Featured landscape banner */}
@@ -601,7 +610,7 @@ export default function Modals({
 
                 return (
                   <div className="mt-6 columns-2 gap-3 sm:columns-3 sm:gap-4 [column-fill:_balance]">
-                    {WEDDING.gallery.map((ph) => renderCard(ph, "mb-3 sm:mb-4 break-inside-avoid", "h-auto"))}
+                    {galleryPhotos.map((ph) => renderCard(ph, "mb-3 sm:mb-4 break-inside-avoid", "h-auto"))}
                   </div>
                 );
               })()}

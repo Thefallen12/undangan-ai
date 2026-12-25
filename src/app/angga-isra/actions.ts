@@ -182,16 +182,31 @@ export async function addPhoto(formData: FormData) {
   await requireAdmin();
   const sender = await getAdminUsername();
   if (!sender) return;
+  const src = String(formData.get("src") ?? "").trim();
+  const caption = String(formData.get("caption") ?? "").trim() || "Kenangan";
+  if (!src) return;
+  const validSrc =
+    src.startsWith("/") ||
+    src.startsWith("https://") ||
+    src.startsWith("http://") ||
+    /^data:image\/(webp|jpeg|jpg|png);base64,/i.test(src);
+  if (!validSrc || src.length > 2_500_000) return;
+
+  const rawAspect = String(formData.get("aspect") || "portrait");
+  const aspect = ["portrait", "landscape", "square"].includes(rawAspect) ? rawAspect : "portrait";
+  const sortOrder = Number(formData.get("sortOrder") || 0);
+
   await prisma.galleryPhoto.create({
     data: {
       sender,
-      src: String(formData.get("src") ?? "").trim(),
-      caption: String(formData.get("caption") ?? "").trim(),
-      aspect: String(formData.get("aspect") || "portrait"),
-      sortOrder: Number(formData.get("sortOrder") || 0),
+      src,
+      caption,
+      aspect,
+      sortOrder: Number.isFinite(sortOrder) ? Math.round(sortOrder) : 0,
     },
   });
   revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/galeri");
   revalidatePath("/");
 }
 
@@ -201,6 +216,58 @@ export async function deletePhoto(formData: FormData) {
   if (!sender) return;
   await prisma.galleryPhoto.deleteMany({ where: { id: String(formData.get("id")), sender } });
   revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/galeri");
+  revalidatePath("/");
+}
+
+export async function seedDefaultGallery() {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  const existing = await prisma.galleryPhoto.count({ where: { sender } });
+  if (existing > 0) return;
+  const { WEDDING } = await import("@/data/wedding");
+  await prisma.galleryPhoto.createMany({
+    data: WEDDING.gallery.map((ph, idx) => ({
+      sender,
+      src: ph.src,
+      caption: ph.caption,
+      aspect: ph.aspect,
+      sortOrder: idx + 1,
+      active: true,
+    })),
+  });
+  revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/galeri");
+  revalidatePath("/");
+}
+
+export async function movePhotoOrder(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  const id = String(formData.get("id") ?? "");
+  const dir = String(formData.get("dir") ?? "");
+  const list = await prisma.galleryPhoto.findMany({
+    where: { sender },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+  const idx = list.findIndex((p) => p.id === id);
+  if (idx < 0) return;
+  const targetIdx = dir === "up" ? idx - 1 : dir === "down" ? idx + 1 : -1;
+  if (targetIdx < 0 || targetIdx >= list.length) return;
+  const nextList = [...list];
+  [nextList[idx], nextList[targetIdx]] = [nextList[targetIdx], nextList[idx]];
+  await prisma.$transaction(
+    nextList.map((p, i) =>
+      prisma.galleryPhoto.update({
+        where: { id: p.id },
+        data: { sortOrder: i + 1 },
+      }),
+    ),
+  );
+  revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/galeri");
   revalidatePath("/");
 }
 
