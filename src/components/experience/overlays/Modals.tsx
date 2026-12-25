@@ -550,19 +550,19 @@ export default function Modals({
               <p className="mt-2 text-center font-serif-text italic text-[16px] text-[#edd8aa]/85">
                 Klik foto untuk melihat lebih dekat
               </p>
-              <div className="mt-6 columns-2 gap-3 sm:columns-3 sm:gap-4 [column-fill:_balance]">
-                {WEDDING.gallery.map((ph) => (
+              {(() => {
+                const renderCard = (ph: GalleryPhoto, extraClass = "", imgClass = "") => (
                   <button
                     key={ph.id}
                     type="button"
                     onClick={() => setLightbox(ph)}
-                    className="group relative mb-3 sm:mb-4 block w-full break-inside-avoid overflow-hidden rounded-xl border border-[#e0be76]/45 bg-[#120905] shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer"
+                    className={`group relative block w-full overflow-hidden rounded-xl border border-[#e0be76]/45 bg-[#120905] shadow-[0_8px_24px_rgba(0,0,0,0.5)] cursor-pointer ${extraClass}`}
                   >
                     <img
                       src={ph.src}
                       alt={ph.caption}
                       loading="lazy"
-                      className="block h-auto w-full object-cover transition duration-700 group-hover:scale-105"
+                      className={`block w-full object-cover transition duration-700 group-hover:scale-105 ${imgClass}`}
                     />
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/82 via-black/32 to-transparent p-2.5 text-left opacity-0 transition group-hover:opacity-100">
                       <span className="font-serif-text italic text-[13px] text-[#f5e3ba]">
@@ -570,8 +570,41 @@ export default function Modals({
                       </span>
                     </div>
                   </button>
-                ))}
-              </div>
+                );
+
+                const [featured, ...rest] = WEDDING.gallery;
+                const coupleTrio = rest.slice(0, 3);
+                const soloPair = rest.slice(3, 5);
+
+                if (featured && featured.aspect === "landscape" && coupleTrio.length === 3 && soloPair.length === 2) {
+                  return (
+                    <div className="mt-6 space-y-3 sm:space-y-4">
+                      {/* Row 1: Featured landscape banner */}
+                      {renderCard(featured, "mx-auto max-w-[720px]", "aspect-[3/2] max-h-[400px] object-[50%_20%]")}
+                      {/* Row 2: Three couple portraits */}
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                        {coupleTrio.map((ph, idx) =>
+                          renderCard(
+                            ph,
+                            idx === 2 ? "col-span-2 mx-auto w-[62%] sm:col-span-1 sm:w-full" : "",
+                            "aspect-[2/3] object-top",
+                          ),
+                        )}
+                      </div>
+                      {/* Row 3: Balanced solo pair (Angga & Isra) */}
+                      <div className="mx-auto grid grid-cols-2 gap-3 sm:w-[68%] sm:gap-4">
+                        {soloPair.map((ph) => renderCard(ph, "", "aspect-[2/3] object-top"))}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="mt-6 columns-2 gap-3 sm:columns-3 sm:gap-4 [column-fill:_balance]">
+                    {WEDDING.gallery.map((ph) => renderCard(ph, "mb-3 sm:mb-4 break-inside-avoid", "h-auto"))}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

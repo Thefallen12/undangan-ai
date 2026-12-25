@@ -213,13 +213,13 @@ export const WEDDING = {
       id: "g1",
       src: "/assets/galeri/galeri-01.webp",
       caption: "Angga & Isra — Kenangan I",
-      aspect: "portrait",
+      aspect: "landscape",
     },
     {
       id: "g2",
       src: "/assets/galeri/galeri-02.webp",
       caption: "Angga & Isra — Kenangan II",
-      aspect: "landscape",
+      aspect: "portrait",
     },
     {
       id: "g3",
@@ -236,25 +236,13 @@ export const WEDDING = {
     {
       id: "g5",
       src: "/assets/galeri/galeri-05.webp",
-      caption: "Angga & Isra — Kenangan V",
+      caption: "Angga — Kenangan V",
       aspect: "portrait",
     },
     {
       id: "g6",
       src: "/assets/galeri/galeri-06.webp",
-      caption: "Angga & Isra — Kenangan VI",
-      aspect: "portrait",
-    },
-    {
-      id: "g7",
-      src: "/assets/galeri/galeri-07.webp",
-      caption: "Angga & Isra — Kenangan VII",
-      aspect: "portrait",
-    },
-    {
-      id: "g8",
-      src: "/assets/galeri/galeri-08.webp",
-      caption: "Angga & Isra — Kenangan VIII",
+      caption: "Isra — Kenangan VI",
       aspect: "portrait",
     },
   ] satisfies GalleryPhoto[],
