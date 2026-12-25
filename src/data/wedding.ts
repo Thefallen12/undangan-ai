@@ -114,8 +114,8 @@ export const WEDDING = {
     motherName: "Ibu Rustilawati",
     quote:
       "Dalam setiap langkah waktu yang tenang, bertemu denganmu adalah rumah yang selalu kutuju dengan penuh syukur.",
-    instagramHandle: "@anggaoktapratama",
-    instagramUrl: "https://instagram.com/",
+    instagramHandle: "@angga_pratama215",
+    instagramUrl: "https://instagram.com/angga_pratama215",
     portrait: "/assets/portrait_angga_full.jpg",
     backdrop: "/assets/sand_groom_couple.jpg",
     theme: "amber",
@@ -137,8 +137,8 @@ export const WEDDING = {
     motherName: "Ibu Zubaidah",
     quote:
       "Cinta yang tumbuh dalam doa dan kelembutan akan selalu menemukan jalannya untuk mekar sepanjang usia.",
-    instagramHandle: "@israraini",
-    instagramUrl: "https://instagram.com/",
+    instagramHandle: "@israraini_",
+    instagramUrl: "https://instagram.com/israraini_",
     portrait: "/assets/portrait_isra_full.jpg",
     backdrop: "/assets/sand_bride_couple.jpg",
     theme: "olive-rose",
