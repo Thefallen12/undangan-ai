@@ -1,187 +1,686 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { addEvent, addGift, addGuest, addPhoto, deleteGuest, saveSetting } from "../actions";
+import {
+  addEvent,
+  addGift,
+  addGuest,
+  addPhoto,
+  deleteEvent,
+  deleteGift,
+  deleteGuest,
+  deletePhoto,
+  deleteSetting,
+  deleteWish,
+  saveSetting,
+} from "../actions";
 import WhatsAppGuestLink from "../WhatsAppGuestLink";
 import GuestLinkManager from "../GuestLinkManager";
 import { getAdminUsername } from "@/lib/admin-auth";
 
-const TITLES: Record<string, string> = {
-  tamu: "Tamu",
-  acara: "Acara",
-  gift: "Tanda Kasih",
-  ucapan: "Ucapan",
-  galeri: "Galeri",
-  pengaturan: "Pengaturan",
+const META: Record<string, { title: string; subtitle: string }> = {
+  tamu: {
+    title: "Daftar Tamu",
+    subtitle: "Kelola tamu undangan, token link unik 12 karakter, dan kirim WhatsApp langsung.",
+  },
+  acara: {
+    title: "Jadwal Acara",
+    subtitle: "Atur rangkaian akad, ngunduh mantu, atau resepsi khusus akun pengirim ini.",
+  },
+  gift: {
+    title: "Tanda Kasih",
+    subtitle: "Kelola rekening bank dan e-wallet yang tampil pada modal Tanda Kasih.",
+  },
+  ucapan: {
+    title: "Ucapan & RSVP",
+    subtitle: "Pantau konfirmasi kehadiran serta doa restu yang masuk dari tamu.",
+  },
+  galeri: {
+    title: "Galeri Foto",
+    subtitle: "Tambahkan atau hapus koleksi foto pre-wedding untuk akun pengirim ini.",
+  },
+  pengaturan: {
+    title: "Pengaturan",
+    subtitle: "Ubah nilai konfigurasi khusus undangan berbasis section dan key.",
+  },
 };
 
-const field = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2";
-const label = "text-sm";
+const fieldClass =
+  "mt-1.5 w-full rounded-xl border border-[#d8b068]/28 bg-[#150c06]/90 px-3.5 py-2.5 text-[13px] text-[#f6e5be] placeholder-[#c8ac74]/45 transition focus:border-[#f0cf84] focus:bg-[#1c1008] focus:outline-none focus:ring-1 focus:ring-[#f0cf84]/35";
+
+const labelClass =
+  "block text-[11px] font-medium tracking-[0.1em] text-[#e2c68a]/85 uppercase";
+
+function formatDateTime(value: Date) {
+  return value.toLocaleString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function attendanceStyle(value: string) {
+  const normalized = value.toLowerCase();
+  if (normalized.includes("tidak") || normalized.includes("absen") || normalized.includes("berhalangan")) {
+    return "border-rose-400/35 bg-rose-950/55 text-rose-200";
+  }
+  if (normalized.includes("ragu") || normalized.includes("mungkin")) {
+    return "border-amber-400/35 bg-amber-950/55 text-amber-200";
+  }
+  return "border-emerald-400/35 bg-emerald-950/55 text-emerald-200";
+}
 
 export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
-  const sender = (await getAdminUsername()) ?? "201";
-  if (!TITLES[section]) redirect("/angga-isra/tamu");
+  const rawSender = await getAdminUsername();
+  const sender: "201" | "202" = rawSender === "202" ? "202" : "201";
+  const meta = META[section];
+  if (!meta) redirect("/angga-isra/tamu");
+
+  const ownerBadge = sender === "202" ? "202 · Isra · Lhokseumawe" : "201 · Angga · Burni Bius";
 
   if (section === "tamu") {
-    const guests = await prisma.guest.findMany({ where: { sender }, orderBy: { createdAt: "desc" } });
+    const [guests, wishes, gifts] = await Promise.all([
+      prisma.guest.findMany({ where: { sender }, orderBy: { createdAt: "desc" } }),
+      prisma.wish.findMany({ where: { sender }, select: { attendance: true, guests: true } }),
+      prisma.gift.count({ where: { sender } }),
+    ]);
+
+    const attendingWishes = wishes.filter((w) => {
+      const a = w.attendance.toLowerCase();
+      return a.includes("hadir") && !a.includes("tidak");
+    });
+    const attendingPeople = attendingWishes.reduce((sum, w) => sum + (w.guests || 1), 0);
+
     return (
-      <Section title="Tamu">
-        <form action={addGuest} className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
-          <Field name="name" label="Nama utama" required placeholder="Sujono" />
-          <label className={label}>
-            Sufiks nama
-            <select name="suffix" className={field} defaultValue="Partner">
-              <option value="Partner">Partner</option>
-              <option value="Keluarga">Keluarga</option>
-              <option value="Keluarga Besar">Keluarga Besar</option>
-              <option value="__custom__">Lainnya...</option>
-            </select>
-          </label>
-          <Field name="customSuffix" label="Sufiks lainnya" placeholder="Contoh: Rekan" />
-          <Field name="category" label="Lokasi" placeholder="Di Tansaril" />
-          <Field name="phone" label="Nomor WhatsApp (opsional)" placeholder="08..." />
-          <p className="self-end pb-2 text-xs text-slate-500 md:col-span-3">
-            Pada undangan akan tampil: <b>Nama dan [sufiks]</b>
-          </p>
-          <Submit>Tambah Tamu</Submit>
-        </form>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>{["Nama", "Lokasi", "WhatsApp", "Link Undangan", "Kirim", "Aksi"].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {guests.map((guest) => (
-                <tr key={guest.id} className="border-t border-slate-200">
-                  <td className="px-4 py-3">{guest.name} <span className="text-slate-500">dan {guest.suffix}</span></td>
-                  <td className="px-4 py-3">{guest.category || "-"}</td>
-                  <td className="px-4 py-3">{guest.phone || "-"}</td>
-                  <td className="px-4 py-3">
-                    <GuestLinkManager
-                      guestId={guest.id}
-                      slug={guest.slug}
-                      sender={sender ?? "201"}
-                      initialSuffix={guest.suffix}
-                      baseUrl={process.env.NEXT_PUBLIC_SITE_URL}
-                    />
-                  </td>
-                  <td className="px-4 py-3">
-                    <WhatsAppGuestLink guestId={guest.id} name={guest.name} suffix={guest.suffix} phone={guest.phone} slug={guest.slug} sender={sender} baseUrl={process.env.NEXT_PUBLIC_SITE_URL} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <form action={deleteGuest}><input type="hidden" name="id" value={guest.id} /><button className="text-red-600">Hapus</button></form>
-                  </td>
-                </tr>
-              ))}
-              {guests.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Belum ada data.</td></tr>}
-            </tbody>
-          </table>
+      <div className="space-y-5">
+        {/* Live Stats Strip */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Total Tamu" value={String(guests.length)} hint={`Kode ${sender}`} accent="gold" />
+          <StatCard
+            label="Konfirmasi Hadir"
+            value={String(attendingWishes.length)}
+            hint={`${attendingPeople} orang tercatat`}
+            accent="emerald"
+          />
+          <StatCard label="Ucapan Masuk" value={String(wishes.length)} hint="RSVP & doa restu" accent="amber" />
+          <StatCard label="Tanda Kasih" value={String(gifts)} hint="Rekening / e-wallet DB" accent="gold" />
         </div>
-      </Section>
+
+        <SectionCard title={meta.title} subtitle={meta.subtitle} badge={ownerBadge}>
+          <form
+            action={addGuest}
+            className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-3"
+          >
+            <Field name="name" label="Nama utama" required placeholder="Contoh: Sujono" />
+            <label className={labelClass}>
+              Sufiks nama
+              <select name="suffix" className={fieldClass} defaultValue="Partner">
+                <option value="Partner">Partner</option>
+                <option value="Keluarga">Keluarga</option>
+                <option value="Keluarga Besar">Keluarga Besar</option>
+                <option value="__custom__">Lainnya...</option>
+              </select>
+            </label>
+            <Field name="customSuffix" label="Sufiks lainnya" placeholder="Contoh: Rekan" />
+            <Field name="category" label="Lokasi / Keterangan" placeholder="Contoh: Di Tansaril" />
+            <Field name="phone" label="Nomor WhatsApp (opsional)" placeholder="08..." />
+            <div className="flex items-end">
+              <Submit>Tambah Tamu</Submit>
+            </div>
+            <p className="text-[11px] leading-relaxed text-[#d7bc82]/70 md:col-span-3">
+              Pada undangan akan tampil:{" "}
+              <span className="font-medium text-[#f5dfaf]">Nama dan [sufiks]</span> · Link dibuat otomatis dengan token acak unik 12 karakter.
+            </p>
+          </form>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[920px] text-left text-[13px]">
+              <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+                <tr>
+                  {["Nama", "Lokasi", "WhatsApp", "Link Undangan", "Kirim", "Aksi"].map((h) => (
+                    <th key={h} className="px-4 py-3 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#d8b068]/12">
+                {guests.map((guest) => (
+                  <tr key={guest.id} className="transition hover:bg-[#2c1b0d]/40">
+                    <td className="px-4 py-3.5 align-middle">
+                      <div className="font-medium text-[#f8e7be]">{guest.name}</div>
+                      <div className="text-[11px] text-[#d1b47b]/72">dan {guest.suffix}</div>
+                    </td>
+                    <td className="px-4 py-3.5 align-middle text-[#e5cfa0]/85">{guest.category || "-"}</td>
+                    <td className="px-4 py-3.5 align-middle font-mono text-[12px] text-[#dfc68f]/85">
+                      {guest.phone || "-"}
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <GuestLinkManager
+                        guestId={guest.id}
+                        slug={guest.slug}
+                        sender={sender}
+                        initialSuffix={guest.suffix}
+                        baseUrl={process.env.NEXT_PUBLIC_SITE_URL}
+                      />
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <WhatsAppGuestLink
+                        guestId={guest.id}
+                        name={guest.name}
+                        suffix={guest.suffix}
+                        phone={guest.phone}
+                        slug={guest.slug}
+                        sender={sender}
+                        baseUrl={process.env.NEXT_PUBLIC_SITE_URL}
+                      />
+                    </td>
+                    <td className="px-4 py-3.5 align-middle">
+                      <DeleteButton action={deleteGuest} id={guest.id} />
+                    </td>
+                  </tr>
+                ))}
+                {guests.length === 0 && (
+                  <EmptyRow colSpan={6} message="Belum ada tamu terdaftar untuk akun ini." />
+                )}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+      </div>
     );
   }
 
   if (section === "acara") {
     const events = await prisma.event.findMany({ where: { sender }, orderBy: { startAt: "asc" } });
     return (
-      <Section title="Acara">
-        <form action={addEvent} className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
-          <Field name="title" label="Judul" required /><Field name="slug" label="Slug" />
-          <Field name="dateDisplay" label="Tanggal tampil" required />
-          <Field name="startAt" label="Mulai" type="datetime-local" required />
-          <Field name="endAt" label="Selesai" type="datetime-local" />
-          <Field name="venueName" label="Venue" required />
-          <Field name="address" label="Alamat" required /><Field name="city" label="Kota" required />
-          <Field name="mapsUrl" label="Maps URL" /><input name="subtitle" type="hidden" value="" />
-          <Submit>Tambah Acara</Submit>
+      <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${events.length} Acara · ${ownerBadge}`}>
+        <form
+          action={addEvent}
+          className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-3"
+        >
+          <Field name="title" label="Judul Acara" required placeholder="Akad Nikah / Ngunduh Mantu" />
+          <Field name="slug" label="Slug (opsional)" placeholder="otomatis jika kosong" />
+          <Field name="dateDisplay" label="Tanggal Tampil" required placeholder="Sabtu, 30 Januari 2027" />
+          <Field name="startAt" label="Waktu Mulai" type="datetime-local" required />
+          <Field name="endAt" label="Waktu Selesai (opsional)" type="datetime-local" />
+          <Field name="venueName" label="Nama Venue" required placeholder="Kediaman Mempelai Pria" />
+          <Field name="address" label="Alamat Lengkap" required placeholder="Burni Bius, Kec. Silih Nara..." />
+          <Field name="city" label="Kota / Kabupaten" required placeholder="Aceh Tengah" />
+          <Field name="mapsUrl" label="Link Google Maps (opsional)" placeholder="https://maps.app.goo.gl/..." />
+          <input name="subtitle" type="hidden" value="" />
+          <div className="md:col-span-3 flex justify-end">
+            <Submit>Tambah Acara</Submit>
+          </div>
         </form>
-        <Table headers={["Judul", "Tanggal", "Venue"]} rows={events.map((e) => [e.title, e.dateDisplay, e.venueName])} />
-      </Section>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[780px] text-left text-[13px]">
+            <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+              <tr>
+                {["Judul", "Tanggal & Waktu", "Venue & Alamat", "Maps", "Aksi"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#d8b068]/12">
+              {events.map((event) => (
+                <tr key={event.id} className="transition hover:bg-[#2c1b0d]/40">
+                  <td className="px-4 py-3.5 align-top">
+                    <div className="font-medium text-[#f8e7be]">{event.title}</div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#cfae72]/65">{event.slug}</div>
+                  </td>
+                  <td className="px-4 py-3.5 align-top">
+                    <div className="text-[#f0d9a3]">{event.dateDisplay}</div>
+                    <div className="mt-0.5 text-[11px] text-[#ccb078]/72">
+                      {formatDateTime(event.startAt)}
+                      {event.endAt ? ` – ${formatDateTime(event.endAt)}` : ""}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 align-top max-w-[300px]">
+                    <div className="font-medium text-[#f2dda9]">{event.venueName}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-[#d3b77e]/78">
+                      {event.address}, {event.city}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3.5 align-top">
+                    {event.mapsUrl ? (
+                      <a
+                        href={event.mapsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center whitespace-nowrap rounded-lg border border-[#d8b068]/32 bg-[#25170b] px-2.5 py-1 text-[11px] text-[#edd191] transition hover:border-[#f0cf84]"
+                      >
+                        Maps ↗
+                      </a>
+                    ) : (
+                      <span className="text-[11px] text-[#bfa676]/55">-</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 align-top">
+                    <DeleteButton action={deleteEvent} id={event.id} />
+                  </td>
+                </tr>
+              ))}
+              {events.length === 0 && (
+                <EmptyRow
+                  colSpan={5}
+                  message="Belum ada acara kustom di database. Undangan saat ini memakai jadwal bawaan."
+                />
+              )}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     );
   }
 
   if (section === "gift") {
     const gifts = await prisma.gift.findMany({ where: { sender }, orderBy: { createdAt: "desc" } });
     return (
-      <Section title="Tanda Kasih">
-        <form action={addGift} className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-4">
-          <Field name="name" label="Nama" required /><Field name="accountNumber" label="Nomor" required />
-          <Field name="accountHolder" label="Atas nama" required />
-          <label className={label}>Tipe<select name="type" className={field}><option value="bank">Bank</option><option value="ewallet">E-wallet</option></select></label>
-          <Submit>Tambah</Submit>
+      <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${gifts.length} Rekening · ${ownerBadge}`}>
+        <form
+          action={addGift}
+          className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-4"
+        >
+          <Field name="name" label="Bank / E-Wallet" required placeholder="Bank Mandiri / SeaBank" />
+          <Field name="accountNumber" label="Nomor Rekening / HP" required placeholder="1060015156030" />
+          <Field name="accountHolder" label="Atas Nama" required placeholder="Angga Okta Pratama" />
+          <label className={labelClass}>
+            Tipe
+            <select name="type" className={fieldClass} defaultValue="bank">
+              <option value="bank">Bank</option>
+              <option value="ewallet">E-Wallet</option>
+            </select>
+          </label>
+          <div className="md:col-span-4 flex justify-end">
+            <Submit>Tambah Rekening</Submit>
+          </div>
         </form>
-        <Table headers={["Nama", "Nomor", "Atas Nama"]} rows={gifts.map((g) => [g.name, g.accountNumber, g.accountHolder])} />
-      </Section>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-[13px]">
+            <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+              <tr>
+                {["Nama", "Tipe", "Nomor", "Atas Nama", "Aksi"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#d8b068]/12">
+              {gifts.map((gift) => (
+                <tr key={gift.id} className="transition hover:bg-[#2c1b0d]/40">
+                  <td className="px-4 py-3.5 font-medium text-[#f8e7be]">{gift.name}</td>
+                  <td className="px-4 py-3.5">
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                        gift.type === "ewallet"
+                          ? "border-sky-400/35 bg-sky-950/50 text-sky-200"
+                          : "border-[#d8b068]/40 bg-[#362312]/70 text-[#f3dca5]"
+                      }`}
+                    >
+                      {gift.type === "ewallet" ? "E-Wallet" : "Bank"}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 font-mono text-[12px] tracking-[0.04em] text-[#f2daa3]">
+                    {gift.accountNumber}
+                  </td>
+                  <td className="px-4 py-3.5 text-[#e4cd9a]/85">{gift.accountHolder}</td>
+                  <td className="px-4 py-3.5">
+                    <DeleteButton action={deleteGift} id={gift.id} />
+                  </td>
+                </tr>
+              ))}
+              {gifts.length === 0 && (
+                <EmptyRow
+                  colSpan={5}
+                  message="Belum ada data tanda kasih kustom. Undangan saat ini memakai daftar rekening bawaan."
+                />
+              )}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     );
   }
 
   if (section === "ucapan") {
     const wishes = await prisma.wish.findMany({ where: { sender }, orderBy: { createdAt: "desc" } });
+    const countHadir = wishes.filter((w) => {
+      const a = w.attendance.toLowerCase();
+      return a.includes("hadir") && !a.includes("tidak");
+    });
+    const countRagu = wishes.filter((w) => {
+      const a = w.attendance.toLowerCase();
+      return a.includes("ragu") || a.includes("mungkin");
+    });
+    const countAbsen = wishes.filter((w) => {
+      const a = w.attendance.toLowerCase();
+      return a.includes("tidak") || a.includes("absen") || a.includes("berhalangan");
+    });
+    const totalOrang = countHadir.reduce((sum, w) => sum + (w.guests || 1), 0);
+
     return (
-      <Section title="Ucapan & RSVP">
-        <Table
-          headers={["Nama", "Kehadiran", "Jumlah", "Ucapan", "Waktu"]}
-          rows={wishes.map((wish) => [
-            wish.name,
-            wish.attendance,
-            String(wish.guests),
-            wish.message,
-            wish.createdAt.toLocaleString("id-ID"),
-          ])}
-        />
-      </Section>
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Hadir" value={String(countHadir.length)} hint={`${totalOrang} tamu akan hadir`} accent="emerald" />
+          <StatCard label="Masih Ragu" value={String(countRagu.length)} hint="Menunggu kepastian" accent="amber" />
+          <StatCard label="Tidak Hadir" value={String(countAbsen.length)} hint="Berhalangan hadir" accent="rose" />
+          <StatCard label="Total Ucapan" value={String(wishes.length)} hint={`Kode ${sender}`} accent="gold" />
+        </div>
+
+        <SectionCard title={meta.title} subtitle={meta.subtitle} badge={ownerBadge}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-[13px]">
+              <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+                <tr>
+                  {["Nama", "Kehadiran", "Jumlah", "Ucapan & Doa", "Waktu", "Aksi"].map((h) => (
+                    <th key={h} className="px-4 py-3 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#d8b068]/12">
+                {wishes.map((wish) => (
+                  <tr key={wish.id} className="transition hover:bg-[#2c1b0d]/40">
+                    <td className="px-4 py-3.5 align-top font-medium text-[#f8e7be]">{wish.name}</td>
+                    <td className="px-4 py-3.5 align-top">
+                      <span
+                        className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${attendanceStyle(
+                          wish.attendance
+                        )}`}
+                      >
+                        {wish.attendance}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 align-top text-[#e7d19f]/85">{wish.guests} orang</td>
+                    <td className="px-4 py-3.5 align-top max-w-[340px] whitespace-pre-wrap leading-relaxed text-[#eedcb0]/90">
+                      {wish.message}
+                    </td>
+                    <td className="px-4 py-3.5 align-top whitespace-nowrap text-[11px] text-[#cbb077]/75">
+                      {formatDateTime(wish.createdAt)}
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <DeleteButton action={deleteWish} id={wish.id} />
+                    </td>
+                  </tr>
+                ))}
+                {wishes.length === 0 && (
+                  <EmptyRow colSpan={6} message="Belum ada ucapan atau konfirmasi RSVP yang masuk." />
+                )}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+      </div>
     );
   }
 
   if (section === "galeri") {
     const photos = await prisma.galleryPhoto.findMany({ where: { sender }, orderBy: { sortOrder: "asc" } });
     return (
-      <Section title="Galeri">
-        <form action={addPhoto} className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-4">
-          <Field name="src" label="Path/URL gambar" required /><Field name="caption" label="Caption" required />
-          <label className={label}>Aspect<select name="aspect" className={field}><option>portrait</option><option>landscape</option><option>square</option></select></label>
-          <Field name="sortOrder" label="Urutan" type="number" />
-          <Submit>Tambah Foto</Submit>
+      <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${photos.length} Foto · ${ownerBadge}`}>
+        <form
+          action={addPhoto}
+          className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-4"
+        >
+          <Field name="src" label="Path / URL Gambar" required placeholder="/assets/galeri/galeri-01.webp" />
+          <Field name="caption" label="Caption" required placeholder="Momen Bahagia" />
+          <label className={labelClass}>
+            Aspect
+            <select name="aspect" className={fieldClass} defaultValue="portrait">
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+              <option value="square">Square</option>
+            </select>
+          </label>
+          <Field name="sortOrder" label="Urutan" type="number" defaultValue="0" />
+          <div className="md:col-span-4 flex justify-end">
+            <Submit>Tambah Foto</Submit>
+          </div>
         </form>
-        <Table headers={["Caption", "Path", "Aspect"]} rows={photos.map((p) => [p.caption, p.src, p.aspect])} />
-      </Section>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px] text-left text-[13px]">
+            <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+              <tr>
+                {["Pratinjau", "Caption", "Path / URL", "Aspect", "Urutan", "Aksi"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#d8b068]/12">
+              {photos.map((photo) => (
+                <tr key={photo.id} className="transition hover:bg-[#2c1b0d]/40">
+                  <td className="px-4 py-3 align-middle">
+                    <div className="h-14 w-14 overflow-hidden rounded-lg border border-[#d8b068]/30 bg-[#140b06]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.src} alt={photo.caption} className="h-full w-full object-cover" />
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 align-middle font-medium text-[#f8e7be]">{photo.caption}</td>
+                  <td className="px-4 py-3 align-middle max-w-[260px] truncate font-mono text-[11px] text-[#d8bd86]/78">
+                    {photo.src}
+                  </td>
+                  <td className="px-4 py-3 align-middle">
+                    <span className="inline-flex rounded-full border border-[#d8b068]/30 bg-[#28180c]/75 px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#ebd092]">
+                      {photo.aspect}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 align-middle font-mono text-[12px] text-[#e7cf9a]/85">
+                    {photo.sortOrder}
+                  </td>
+                  <td className="px-4 py-3 align-middle">
+                    <DeleteButton action={deletePhoto} id={photo.id} />
+                  </td>
+                </tr>
+              ))}
+              {photos.length === 0 && (
+                <EmptyRow
+                  colSpan={6}
+                  message="Belum ada foto kustom di database. Undangan saat ini memakai koleksi galeri bawaan."
+                />
+              )}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     );
   }
 
-  const settings = await prisma.weddingSetting.findMany({ where: { sender }, orderBy: [{ section: "asc" }, { key: "asc" }] });
+  const settings = await prisma.weddingSetting.findMany({
+    where: { sender },
+    orderBy: [{ section: "asc" }, { key: "asc" }],
+  });
+
   return (
-    <Section title="Pengaturan">
-      <form action={saveSetting} className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-4">
-        <Field name="section" label="Section" required /><Field name="key" label="Key" required /><Field name="value" label="Value" required />
-        <Submit>Simpan</Submit>
+    <SectionCard title={meta.title} subtitle={meta.subtitle} badge={`${settings.length} Item · ${ownerBadge}`}>
+      <form
+        action={saveSetting}
+        className="grid gap-4 border-b border-[#d8b068]/18 bg-[#180e07]/55 p-4 sm:p-5 md:grid-cols-4"
+      >
+        <Field name="section" label="Section" required placeholder="hero / audio / footer" />
+        <Field name="key" label="Key" required placeholder="title / subtitle" />
+        <Field name="value" label="Value" required placeholder="Isi nilai pengaturan" />
+        <div className="flex items-end">
+          <Submit>Simpan</Submit>
+        </div>
       </form>
-      <Table headers={["Section", "Key", "Value"]} rows={settings.map((s) => [s.section, s.key, s.value])} />
-    </Section>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] text-left text-[13px]">
+          <thead className="border-b border-[#d8b068]/18 bg-[#140b06]/85 font-mono text-[10px] tracking-[0.16em] text-[#d9bc80]/80 uppercase">
+            <tr>
+              {["Section", "Key", "Value", "Aksi"].map((h) => (
+                <th key={h} className="px-4 py-3 font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#d8b068]/12">
+            {settings.map((setting) => (
+              <tr key={setting.id} className="transition hover:bg-[#2c1b0d]/40">
+                <td className="px-4 py-3.5 align-top">
+                  <span className="inline-flex rounded-full border border-[#d8b068]/32 bg-[#2a1a0c]/80 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#edd091]">
+                    {setting.section}
+                  </span>
+                </td>
+                <td className="px-4 py-3.5 align-top font-mono text-[12px] text-[#f3dc9f]">{setting.key}</td>
+                <td className="px-4 py-3.5 align-top max-w-[360px] break-words text-[#e6cf9d]/88">
+                  {setting.value}
+                </td>
+                <td className="px-4 py-3.5 align-top">
+                  <DeleteButton action={deleteSetting} id={setting.id} />
+                </td>
+              </tr>
+            ))}
+            {settings.length === 0 && (
+              <EmptyRow colSpan={4} message="Belum ada pengaturan kustom yang tersimpan." />
+            )}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="overflow-hidden rounded-lg border border-slate-200 bg-white"><h1 className="border-b border-slate-200 px-4 py-3 text-lg font-semibold">{title}</h1>{children}</section>;
+function StatCard({
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  accent: "gold" | "emerald" | "amber" | "rose";
+}) {
+  const accentRing = {
+    gold: "border-[#d8b068]/28 from-[#2e1e0f]/80 to-[#190f08]/88",
+    emerald: "border-emerald-400/28 from-[#13261d]/75 to-[#180f09]/90",
+    amber: "border-amber-400/28 from-[#2d1e0c]/78 to-[#190f08]/90",
+    rose: "border-rose-400/28 from-[#2b1416]/75 to-[#190f08]/90",
+  }[accent];
+
+  const valueColor = {
+    gold: "gold-text",
+    emerald: "text-emerald-200",
+    amber: "text-amber-200",
+    rose: "text-rose-200",
+  }[accent];
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-2xl border bg-gradient-to-br p-4 shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-sm ${accentRing}`}
+    >
+      <div className="font-mono text-[9.5px] tracking-[0.2em] text-[#d9bc82]/75 uppercase">{label}</div>
+      <div className={`mt-1.5 font-serif-display text-[28px] leading-none font-semibold ${valueColor}`}>
+        {value}
+      </div>
+      <div className="mt-2 text-[11px] text-[#cfb37b]/70">{hint}</div>
+    </div>
+  );
 }
 
-function Field({ name, label: text, ...props }: { name: string; label: string; [key: string]: unknown }) {
-  return <label className={label}>{text}<input name={name} className={field} {...(props as React.InputHTMLAttributes<HTMLInputElement>)} /></label>;
+function SectionCard({
+  title,
+  subtitle,
+  badge,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  badge: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-[#d8b068]/26 bg-[#1e1209]/82 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-md">
+      <div className="relative border-b border-[#d8b068]/22 bg-gradient-to-r from-[#2c1b0d]/90 via-[#22140a]/85 to-[#1b1008]/90 px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="font-serif-display text-[20px] sm:text-[22px] font-semibold tracking-[0.06em] gold-text">
+              {title}
+            </h1>
+            <p className="mt-0.5 text-[12px] text-[#d6ba80]/75">{subtitle}</p>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-[#d8b068]/32 bg-[#160d07]/80 px-3 py-1 font-mono text-[10px] tracking-[0.12em] text-[#ecd194]">
+            {badge}
+          </span>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({
+  name,
+  label: text,
+  ...props
+}: {
+  name: string;
+  label: string;
+  [key: string]: unknown;
+}) {
+  return (
+    <label className={labelClass}>
+      {text}
+      <input
+        name={name}
+        className={fieldClass}
+        {...(props as React.InputHTMLAttributes<HTMLInputElement>)}
+      />
+    </label>
+  );
 }
 
 function Submit({ children }: { children: React.ReactNode }) {
-  return <button className="mt-6 h-10 rounded-md bg-blue-600 px-4 text-sm font-medium text-white md:w-fit">{children}</button>;
+  return (
+    <button
+      type="submit"
+      className="cursor-pointer inline-flex h-[42px] w-full items-center justify-center rounded-xl border border-[#f5dfa1]/75 bg-gradient-to-b from-[#edd089] via-[#cfa556] to-[#a97d32] px-5 font-serif-display text-[11px] font-semibold tracking-[0.16em] text-[#1c1006] uppercase shadow-[0_6px_20px_rgba(0,0,0,0.4)] transition hover:brightness-110 active:scale-[0.98] md:w-fit"
+    >
+      {children}
+    </button>
+  );
 }
 
-function Table({ headers, rows, actions, children }: { headers: string[]; rows: string[][]; actions?: boolean; children?: (id: string) => React.ReactNode }) {
+function DeleteButton({
+  action,
+  id,
+}: {
+  action: (formData: FormData) => Promise<void>;
+  id: string;
+}) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[600px] text-left text-sm">
-        <thead className="bg-slate-50 text-slate-600"><tr>{headers.map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
-        <tbody>
-          {rows.map((row, i) => <tr key={i} className="border-t border-slate-200">{row.map((cell, j) => <td key={j} className={`px-4 py-3 ${actions && j === row.length - 1 ? "" : ""}`}>{actions && j === row.length - 1 ? children?.(cell) : cell || "-"}</td>)}</tr>)}
-          {rows.length === 0 && <tr><td colSpan={headers.length} className="px-4 py-8 text-center text-slate-500">Belum ada data.</td></tr>}
-        </tbody>
-      </table>
-    </div>
+    <form action={action}>
+      <input type="hidden" name="id" value={id} />
+      <button
+        type="submit"
+        className="cursor-pointer whitespace-nowrap rounded-lg border border-rose-400/32 bg-rose-950/35 px-2.5 py-1 text-[11px] font-medium text-rose-200 transition hover:border-rose-400/65 hover:bg-rose-900/55 hover:text-rose-100"
+      >
+        Hapus
+      </button>
+    </form>
+  );
+}
+
+function EmptyRow({ colSpan, message }: { colSpan: number; message: string }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="px-4 py-12 text-center text-[13px] italic text-[#cba96d]/65">
+        {message}
+      </td>
+    </tr>
   );
 }

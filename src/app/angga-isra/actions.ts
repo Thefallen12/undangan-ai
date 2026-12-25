@@ -65,9 +65,32 @@ export async function deleteGuest(formData: FormData) {
   await requireAdmin();
   const sender = await getAdminUsername();
   if (!sender) return;
-  await prisma.guest.deleteMany({ where: { id: String(formData.get("id")), sender } });
+  const id = String(formData.get("id"));
+  // Unlink wishes cleanly first to avoid FK constraint error if guest already sent a wish
+  await prisma.wish.updateMany({ where: { guestId: id, sender }, data: { guestId: null } });
+  await prisma.guest.deleteMany({ where: { id, sender } });
   revalidatePath("/angga-isra");
   revalidatePath("/");
+}
+
+export async function regenerateGuestToken(guestId: string): Promise<string | null> {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return null;
+  let slug = generateInviteToken(12);
+  let exists = await prisma.guest.findFirst({ where: { slug } });
+  while (exists) {
+    slug = generateInviteToken(12);
+    exists = await prisma.guest.findFirst({ where: { slug } });
+  }
+  const updated = await prisma.guest.updateMany({
+    where: { id: guestId, sender },
+    data: { slug },
+  });
+  if (updated.count === 0) return null;
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
+  return slug;
 }
 
 export async function updateGuestSuffix(guestId: string, suffix: string) {
@@ -88,10 +111,14 @@ export async function addEvent(formData: FormData) {
   if (!sender) return;
   const title = String(formData.get("title") ?? "").trim();
   if (!title) return;
+  let slug = slugify(String(formData.get("slug") || `${title}-${sender}`));
+  if (!slug) slug = `event-${sender}-${Date.now()}`;
+  const existing = await prisma.event.findUnique({ where: { slug } });
+  if (existing) slug = `${slug}-${Date.now().toString().slice(-4)}`;
   await prisma.event.create({
     data: {
       sender,
-      slug: slugify(String(formData.get("slug") || title)),
+      slug,
       title,
       subtitle: String(formData.get("subtitle") || "") || null,
       dateDisplay: String(formData.get("dateDisplay") ?? ""),
@@ -104,6 +131,16 @@ export async function addEvent(formData: FormData) {
     },
   });
   revalidatePath("/angga-isra");
+  revalidatePath("/");
+}
+
+export async function deleteEvent(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  await prisma.event.deleteMany({ where: { id: String(formData.get("id")), sender } });
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
 }
 
 export async function addGift(formData: FormData) {
@@ -113,13 +150,32 @@ export async function addGift(formData: FormData) {
   await prisma.gift.create({
     data: {
       sender,
-      name: String(formData.get("name") ?? ""),
-      accountNumber: String(formData.get("accountNumber") ?? ""),
-      accountHolder: String(formData.get("accountHolder") ?? ""),
+      name: String(formData.get("name") ?? "").trim(),
+      accountNumber: String(formData.get("accountNumber") ?? "").trim(),
+      accountHolder: String(formData.get("accountHolder") ?? "").trim(),
       type: String(formData.get("type") || "bank"),
     },
   });
   revalidatePath("/angga-isra");
+  revalidatePath("/");
+}
+
+export async function deleteGift(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  await prisma.gift.deleteMany({ where: { id: String(formData.get("id")), sender } });
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
+}
+
+export async function deleteWish(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  await prisma.wish.deleteMany({ where: { id: String(formData.get("id")), sender } });
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
 }
 
 export async function addPhoto(formData: FormData) {
@@ -129,28 +185,47 @@ export async function addPhoto(formData: FormData) {
   await prisma.galleryPhoto.create({
     data: {
       sender,
-      src: String(formData.get("src") ?? ""),
-      caption: String(formData.get("caption") ?? ""),
+      src: String(formData.get("src") ?? "").trim(),
+      caption: String(formData.get("caption") ?? "").trim(),
       aspect: String(formData.get("aspect") || "portrait"),
       sortOrder: Number(formData.get("sortOrder") || 0),
     },
   });
   revalidatePath("/angga-isra");
+  revalidatePath("/");
+}
+
+export async function deletePhoto(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  await prisma.galleryPhoto.deleteMany({ where: { id: String(formData.get("id")), sender } });
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
 }
 
 export async function saveSetting(formData: FormData) {
   await requireAdmin();
   const sender = await getAdminUsername();
   if (!sender) return;
-  const section = String(formData.get("section") ?? "");
-  const key = String(formData.get("key") ?? "");
-  const value = String(formData.get("value") ?? "");
+  const section = String(formData.get("section") ?? "").trim();
+  const key = String(formData.get("key") ?? "").trim();
+  const value = String(formData.get("value") ?? "").trim();
   if (!section || !key) return;
   await prisma.weddingSetting.upsert({
     where: { sender_section_key: { sender, section, key } },
     update: { value },
     create: { sender, section, key, value },
   });
+  revalidatePath("/angga-isra");
+  revalidatePath("/");
+}
+
+export async function deleteSetting(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  await prisma.weddingSetting.deleteMany({ where: { id: String(formData.get("id")), sender } });
   revalidatePath("/angga-isra");
   revalidatePath("/");
 }
