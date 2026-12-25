@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --color-gold: #d6b06a;
+  --color-gold-light: #f1d89b;
+  --color-cream: #efe0bd;
+  --color-burgundy: #2a0c0d;
+  --font-serif-display: var(--font-cinzel), "Times New Roman", serif;
+  --font-serif-text: var(--font-cormorant), Georgia, serif;
+  --font-script: var(--font-script), cursive;
+}
+
+html,
+body {
+  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  margin: 0;
+  background: #0c0504;
+  overflow: hidden;
+  overflow-x: hidden;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+html:has(.admin-shell),
+body:has(.admin-shell) {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  overflow-x: hidden;
+  overscroll-behavior: auto;
+}
+
+.gold-text {
+  background: linear-gradient(180deg, #f6e3ad 0%, #d8b068 45%, #a8803c 62%, #e9cd8f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
+.cream-text {
+  color: #ecd9ae;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.date-text {
+  color: #f3dca0;
+  text-shadow: 0 0 14px rgba(25, 6, 4, 0.95), 0 0 4px rgba(25, 6, 4, 0.9), 0 2px 3px rgba(0, 0, 0, 0.8);
+}
+
+.gold-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  white-space: nowrap;
+  padding: 0.65rem 1.45rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(235, 200, 126, 0.55);
+  background: linear-gradient(180deg, #f1d796 0%, #cfa152 55%, #b18234 100%);
+  color: #2b1a07;
+  font-family: var(--font-cinzel), Georgia, serif;
+  font-size: clamp(10px, 2.7vw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 210, 0.6);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.35s;
+}
+
+.gold-pill:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.gold-pill:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eq {
+  0%, 100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}

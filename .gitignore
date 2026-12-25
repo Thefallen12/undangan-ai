@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+
+# Environment variables & secrets (NEVER commit any .env file)
+.env
+.env.*
+*.env
+
+# Generated Prisma client
+/src/generated/prisma
+
+# Raw unoptimized source design files (deployed assets live in /public)
+_src/
+
+# TypeScript & logs
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
+Thumbs.db

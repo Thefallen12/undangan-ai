@@ -1,0 +1,97 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Guest {
+  id        String   @id @default(cuid())
+  sender    String   @default("201")
+  name      String
+  suffix    String   @default("Partner")
+  slug      String
+  category  String?
+  phone     String?
+  notes     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  wishes    Wish[]
+
+  @@unique([sender, slug])
+  @@index([sender, name])
+}
+
+model Wish {
+  id         String   @id @default(cuid())
+  sender     String   @default("201")
+  guestId    String?
+  guest      Guest?   @relation(fields: [guestId], references: [id])
+  name       String
+  attendance String
+  guests     Int      @default(1)
+  message    String
+  createdAt  DateTime @default(now())
+}
+
+model WeddingSetting {
+  id        String   @id @default(cuid())
+  sender    String   @default("201")
+  section   String
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sender, section, key])
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  sender      String   @default("201")
+  slug        String   @unique
+  title       String
+  subtitle    String?
+  dateDisplay String
+  startAt     DateTime
+  endAt       DateTime?
+  venueName   String
+  address     String
+  city        String
+  mapsUrl     String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Gift {
+  id            String   @id @default(cuid())
+  sender        String   @default("201")
+  name          String
+  accountNumber String
+  accountHolder String
+  type          String   @default("bank")
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model GalleryPhoto {
+  id        String   @id @default(cuid())
+  sender    String   @default("201")
+  src       String
+  caption   String
+  aspect    String   @default("portrait")
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

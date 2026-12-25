@@ -1,0 +1,1 @@
+ALTER TABLE "Guest" ADD COLUMN "suffix" TEXT NOT NULL DEFAULT 'Partner';
