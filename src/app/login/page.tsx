@@ -73,17 +73,17 @@ export default async function LoginPage({
   if (await isAdminSessionValid()) redirect("/angga-isra");
 
   return (
-    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#1a0e07] px-4 py-8 sm:px-8 sm:py-10 text-[#f3dfad]">
+    <main className="admin-shell relative flex min-h-dvh w-full items-center justify-center overflow-x-hidden overflow-y-auto bg-[#1a0e07] px-4 py-12 sm:px-8 sm:py-10 text-[#f3dfad]">
       {/* Warm volumetric rays background */}
       <img
         src="/assets/akad/bg.jpg"
         alt=""
         aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-80"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none fixed inset-0"
         style={{
           background:
             "radial-gradient(ellipse 75% 65% at 50% 8%, rgba(255,214,132,0.16) 0%, rgba(36,22,11,0.55) 48%, rgba(16,9,4,0.88) 100%)",
