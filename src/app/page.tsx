@@ -1,9 +1,88 @@
+import type { Metadata } from "next";
 import WeddingExperience from "@/components/experience/WeddingExperience";
 import { prisma } from "@/lib/prisma";
 import { isAdminSessionValid } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
 import type { EventDetail, GalleryPhoto, GiftAccount, OpeningPhotoConfig, WishEntry } from "@/data/wedding";
 import { WEDDING } from "@/data/wedding";
+
+function getSiteUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://angga-isra.online").trim();
+  return (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).replace(/\/$/, "");
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ to?: string; code?: string; from?: string }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const to = params.to?.trim();
+  const code = (params.code ?? params.from)?.trim();
+  let sender: "201" | "202" = code === "202" ? "202" : "201";
+
+  if (to && code !== "201" && code !== "202") {
+    const guest =
+      (await prisma.guest.findFirst({
+        where: { sender: "201", slug: { equals: to, mode: "insensitive" }, active: true },
+        select: { sender: true },
+      })) ??
+      (await prisma.guest.findFirst({
+        where: { sender: "202", slug: { equals: to, mode: "insensitive" }, active: true },
+        select: { sender: true },
+      }));
+    if (guest?.sender === "202") sender = "202";
+  }
+
+  const primaryEvent = await prisma.event.findFirst({
+    where: { sender, active: true },
+    orderBy: { startAt: "asc" },
+    select: { title: true, dateDisplay: true },
+  });
+
+  const title =
+    sender === "202"
+      ? "Isra Raini & Angga Okta Pratama"
+      : "Angga Okta Pratama & Isra Raini";
+  const eventLabel =
+    primaryEvent?.title ??
+    (sender === "202" ? "Akad Nikah & Resepsi pernikahan" : "Ngunduh Mantu / Resepsi pernikahan");
+  const dateDisplay =
+    primaryEvent?.dateDisplay ??
+    (sender === "202" ? "Sabtu, 23 Januari 2027" : "Sabtu, 30 Januari 2027");
+  const description = `${eventLabel} ${title} pada hari ${dateDisplay}`;
+  const siteUrl = getSiteUrl();
+  const ogImageUrl = `${siteUrl}/assets/og-couple.jpg`;
+  const canonicalUrl = to ? `${siteUrl}/?to=${encodeURIComponent(to)}` : siteUrl;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      url: canonicalUrl,
+      siteName: "Undangan Angga & Isra",
+      locale: "id_ID",
+      type: "website",
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImageUrl],
+    },
+  };
+}
 
 function formatWishDate(date: Date): string {
   return date.toLocaleDateString("id-ID", {

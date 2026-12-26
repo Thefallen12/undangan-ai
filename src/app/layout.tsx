@@ -12,9 +12,37 @@ const cormorant = Cormorant_Garamond({
 const deco = Cinzel_Decorative({ subsets: ["latin"], variable: "--font-deco", weight: ["700", "900"] });
 const script = Pinyon_Script({ subsets: ["latin"], variable: "--font-script", weight: "400" });
 
+const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://angga-isra.online").trim();
+const siteUrl = (/^https?:\/\//i.test(rawSiteUrl) ? rawSiteUrl : `https://${rawSiteUrl}`).replace(/\/$/, "");
+const ogImageUrl = `${siteUrl}/assets/og-couple.jpg`;
+
 export const metadata: Metadata = {
-  title: "The Wedding of Angga & Isra",
-  description: "Undangan Pernikahan Angga & Isra — Sabtu, 30 Januari 2027",
+  metadataBase: new URL(siteUrl),
+  title: "Angga Okta Pratama & Isra Raini",
+  description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+  openGraph: {
+    title: "Angga Okta Pratama & Isra Raini",
+    description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+    url: siteUrl,
+    siteName: "Undangan Angga & Isra",
+    locale: "id_ID",
+    type: "website",
+    images: [
+      {
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
+        alt: "Angga Okta Pratama & Isra Raini",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Angga Okta Pratama & Isra Raini",
+    description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+    images: [ogImageUrl],
+  },
 };
 export const viewport: Viewport = {
   width: "device-width",
