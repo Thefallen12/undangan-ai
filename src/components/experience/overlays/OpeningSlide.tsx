@@ -33,15 +33,6 @@ type DustMote = {
   streak?: boolean;
 };
 
-type MorphClone = {
-  imageUrl: string;
-  objectPosition: OpeningPhotoConfig["objectPosition"];
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-};
-
 const MASK_IMG: Record<OpeningPhotoConfig["shape"], string> = {
   arch: "/assets/opening/mask_arch.webp",
   crystal: "/assets/opening/mask_crystal.webp",
@@ -266,7 +257,7 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
   const isTransitioningRef = useRef(false);
   const dustRef = useRef<DustMote[]>([]);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
-  const [morphClone, setMorphClone] = useState<MorphClone | null>(null);
+  const [morphActive, setMorphActive] = useState(false);
 
   const slots = photos && photos.length === 4 ? photos : WEDDING.openingPhotos;
   const groomSlot = slots[3] ?? WEDDING.openingPhotos[3];
@@ -327,70 +318,93 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
       tlRef.current?.kill();
 
       const slot4El = slotRefs.current[3];
+      const cloneEl = morphRef.current;
+      const sheenEl = morphSheenRef.current;
+      const rootEl = rootRef.current;
       const rect = slot4El?.getBoundingClientRect();
 
-      if (!rect || rect.width < 10) {
+      if (!rect || rect.width < 10 || !cloneEl) {
         onMorphPeak();
         window.setTimeout(() => {
           isTransitioningRef.current = false;
           onComplete();
-        }, 650);
+        }, 900);
         return;
       }
 
-      setMorphClone({
-        imageUrl: groomSlot.imageUrl,
-        objectPosition: groomSlot.objectPosition,
+      // Position the persistent morph layer EXACTLY over slot4 before frame 0 (ZERO React re-render hitch!)
+      gsap.killTweensOf([cloneEl, sheenEl, rootEl, borderRef.current, orbitalRef.current, bismillahRef.current, kataRef.current, hintRef.current, ...slotRefs.current.filter(Boolean)]);
+      gsap.set(cloneEl, {
+        display: "block",
+        visibility: "visible",
         left: rect.left,
         top: rect.top,
         width: rect.width,
         height: rect.height,
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotateY: 0,
+        opacity: 1,
+        filter: "blur(0px)",
+        transformOrigin: "50% 42%",
+        transformPerspective: 1100,
       });
+      if (sheenEl) {
+        gsap.set(sheenEl, { xPercent: -150, opacity: 0 });
+      }
+      setMorphActive(true);
 
-      emitBurstAtScreen(rect.left + rect.width / 2, rect.top + rect.height / 2, 26, 1.3);
+      // Compute smooth zoom into exact center of viewport (focusing toward Angga's face/chest)
+      const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
+      const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
+      const fitScale = Math.min(window.innerHeight * 0.72, window.innerWidth < 768 ? 420 : 580) / Math.max(rect.height, 1);
+      const deepZoomScale = fitScale * 1.48;
 
       const tl = gsap.timeline({
         onComplete: () => {
-          setMorphClone(null);
+          gsap.set(cloneEl, { display: "none", visibility: "hidden", opacity: 0 });
+          setMorphActive(false);
           isTransitioningRef.current = false;
           onComplete();
         },
       });
       tlRef.current = tl;
 
-      // Single continuous tunnel-entry motion (zero pause, ~1.3s total!)
+      // Hide original slot4 seamlessly right as persistent morph clone takes over on frame 0
+      if (slot4El) tl.set(slot4El, { opacity: 0 }, 0);
+
+      // Phase A (0.00s - 0.85s): Surrounding elements gently soften, expand & fade out (zero jarring motion)
       tl.to(
         [borderRef.current, hintRef.current],
-        { opacity: 0, scale: 1.08, duration: 0.48, ease: "power2.in" },
+        { opacity: 0, scale: 1.04, duration: 0.72, ease: "power2.inOut" },
         0,
       )
         .to(
           [bismillahRef.current, kataRef.current],
           {
             opacity: 0,
-            y: -64,
-            scale: 1.12,
-            filter: "blur(10px)",
-            duration: 0.56,
-            ease: "power2.in",
+            y: -28,
+            scale: 1.06,
+            filter: "blur(8px)",
+            duration: 0.8,
+            ease: "power2.inOut",
           },
           0,
         )
-        // Orbital rings rapidly expand & spin outward like concentric gateway tunnel rings
         .to(
           orbitalRef.current,
           {
-            scale: 3.1,
-            rotation: "+=48",
+            scale: 2.35,
+            rotation: "+=28",
             opacity: 0,
-            filter: "blur(5px)",
-            duration: 1.05,
-            ease: "power2.inOut",
+            filter: "blur(4px)",
+            duration: 1.45,
+            ease: "sine.inOut",
           },
           0,
         );
 
-      // Other 3 frames (slot1, slot2/202, slot3) rush outward past camera edges
       [0, 1, 2].forEach((idx) => {
         const el = slotRefs.current[idx];
         if (!el) return;
@@ -399,105 +413,100 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
           el,
           {
             opacity: 0,
-            x: d.x * 2.9,
-            y: d.y * 2.9,
-            scale: 1.24,
-            filter: "blur(10px)",
-            duration: 0.58,
-            ease: "power2.in",
+            x: d.x * 1.9,
+            y: d.y * 1.9,
+            scale: 1.12,
+            filter: "blur(8px)",
+            duration: 0.82,
+            ease: "power2.inOut",
           },
-          0,
+          0.02,
         );
       });
 
-      if (slot4El) {
-        tl.set(slot4El, { opacity: 0 }, 0.02);
-      }
-
-      const targetH = Math.min(window.innerHeight * 0.68, window.innerWidth < 768 ? 380 : 540);
-      const centerScale = targetH / Math.max(rect.height, 1);
-      const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
-      const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
-
-      // Wait 1 rAF so morphRef mounts before continuous center->tunnel plunge
-      window.requestAnimationFrame(() => {
-        const cloneEl = morphRef.current;
-        const sheenEl = morphSheenRef.current;
-        if (!cloneEl) return;
-
-        gsap.set(cloneEl, {
-          x: 0,
-          y: 0,
-          scale: 1,
-          rotateY: 0,
-          opacity: 1,
-          filter: "blur(0px)",
-          transformPerspective: 1000,
-        });
-
-        // Continuous fluid plunge: enlarge + center + push straight through (zero pause!)
-        tl.to(
+      // Phase B (0.00s - 1.50s): One single buttery-smooth zoom straight toward the center of Angga's photo
+      tl.to(
+        cloneEl,
+        {
+          x: dx,
+          y: dy,
+          scale: fitScale,
+          duration: 0.82,
+          ease: "power2.inOut",
+        },
+        0,
+      )
+        .to(
           cloneEl,
           {
-            x: dx,
-            y: dy,
-            scale: centerScale * 1.38,
-            rotateY: 14,
-            duration: 1.05,
-            ease: "expo.inOut",
+            scale: deepZoomScale,
+            duration: 0.88,
+            ease: "sine.inOut",
           },
-          0.04,
+          0.74,
         )
-          // Fire radial tunnel warp streaks & handoff peak seamlessly mid-rush
-          .add(() => {
-            emitTunnelStreaks();
-          }, 0.34)
-          .add(() => {
-            emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 30, 1.6);
-            if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover("groom");
-            onMorphPeak();
-          }, 0.64)
-          // Cross-fade smoothly into real settled 3D Crystal 201 (zero abrupt flash/cut)
-          .to(
-            cloneEl,
-            {
-              opacity: 0,
-              filter: "blur(6px)",
-              duration: 0.46,
-              ease: "power2.out",
-            },
-            0.78,
-          );
+        .add(() => {
+          emitTunnelStreaks();
+        }, 0.52);
 
-        if (sheenEl) {
-          tl.fromTo(
-            sheenEl,
-            { xPercent: -140, opacity: 0.9 },
-            { xPercent: 160, opacity: 0, duration: 0.72, ease: "power2.inOut" },
-            0.22,
-          );
-        }
-      });
+      if (sheenEl) {
+        tl.to(
+          sheenEl,
+          { xPercent: 165, opacity: 0.72, duration: 0.95, ease: "sine.inOut" },
+          0.24,
+        );
+      }
+
+      // Phase C (0.92s - 1.90s): Slowly reveal the new Section 201 page underneath while zoomed photo dissolves smoothly
+      tl.add(() => {
+        emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 26, 1.15);
+        if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover("groom");
+        onMorphPeak();
+      }, 0.92);
+
+      if (rootEl) {
+        tl.to(
+          rootEl,
+          { opacity: 0, duration: 0.9, ease: "power1.inOut" },
+          0.92,
+        );
+      }
+
+      tl.to(
+        cloneEl,
+        {
+          opacity: 0,
+          filter: "blur(10px)",
+          duration: 0.88,
+          ease: "power1.inOut",
+        },
+        1.02,
+      );
     },
 
     restoreFromGroom: () => {
       tlRef.current?.kill();
-      setMorphClone(null);
       isTransitioningRef.current = false;
+      setMorphActive(false);
+
+      const cloneEl = morphRef.current;
+      const rootEl = rootRef.current;
+      if (cloneEl) gsap.set(cloneEl, { display: "none", visibility: "hidden", opacity: 0 });
 
       const tl = gsap.timeline();
       tlRef.current = tl;
-      tl.fromTo(
+      if (rootEl) {
+        tl.to(rootEl, { opacity: 1, duration: 0.85, ease: "power1.inOut" }, 0);
+      }
+      tl.to(
         borderRef.current,
-        { opacity: 0, scale: 1.05 },
-        { opacity: 1, scale: 1, duration: 0.62, ease: "power3.out" },
-        0.04,
+        { opacity: 1, scale: 1, duration: 0.78, ease: "power2.out" },
+        0.08,
       )
-        .fromTo(
+        .to(
           orbitalRef.current,
-          { scale: 1.9, opacity: 0, filter: "blur(4px)" },
-          { scale: 1, opacity: 0.88, filter: "blur(0px)", duration: 0.78, ease: "expo.out" },
-          0,
+          { scale: 1, opacity: 0.88, filter: "blur(0px)", duration: 0.95, ease: "power2.out" },
+          0.04,
         )
         .to(
           [bismillahRef.current, kataRef.current],
@@ -506,16 +515,16 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
             y: 0,
             scale: 1,
             filter: "blur(0px)",
-            duration: 0.65,
-            stagger: 0.04,
-            ease: "power3.out",
+            duration: 0.82,
+            stagger: 0.05,
+            ease: "power2.out",
           },
-          0.08,
+          0.12,
         )
         .to(
           hintRef.current,
-          { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power2.out" },
-          0.26,
+          { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power2.out" },
+          0.35,
         );
 
       slotRefs.current.forEach((el, idx) => {
@@ -531,10 +540,10 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
             rotateY: 0,
             rotateZ: 0,
             filter: "blur(0px)",
-            duration: 0.68,
-            ease: "expo.out",
+            duration: 0.85,
+            ease: "power2.out",
           },
-          0.05 + idx * 0.035,
+          0.08 + idx * 0.045,
         );
       });
     },
@@ -542,7 +551,7 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
 
   // Ambient floating dust motes + burst puff emitter on Canvas2D (runs only when visible or morphing)
   useEffect(() => {
-    if (!visible && !morphClone) return;
+    if (!visible && !morphActive) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -641,7 +650,7 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [visible, morphClone]);
+  }, [visible, morphActive]);
 
   // Subtle cursor parallax (desktop) so the 4 layered frames shift with museum depth
   useEffect(() => {
@@ -804,11 +813,12 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
     <>
       <div
         ref={rootRef}
-        className="absolute inset-0 z-20 overflow-hidden select-none transition-opacity duration-700"
+        className="absolute inset-0 z-20 overflow-hidden select-none"
         style={{
           opacity: visible ? 1 : 0,
-          visibility: visible || morphClone ? "visible" : "hidden",
+          visibility: visible || morphActive ? "visible" : "hidden",
           pointerEvents: visible ? "auto" : "none",
+          transition: morphActive ? "none" : "opacity 0.65s ease-in-out",
         }}
       >
         {/* Warm espresso-bronze background with descending golden spotlight rays */}
@@ -954,58 +964,55 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
         </button>
       </div>
 
-      {/* Fixed floating morph clone bridging slot4 -> 3D Crystal 01 seamlessly */}
-      {morphClone && (
+      {/* Persistent fixed morph clone — mounted eagerly so scroll & click run 100% IDENTICALLY with zero rAF/React hitch */}
+      <div
+        ref={morphRef}
+        aria-hidden
+        className="pointer-events-none fixed z-[45] will-change-transform"
+        style={{
+          display: "none",
+          visibility: "hidden",
+          opacity: 0,
+          isolation: "isolate",
+          filter: "drop-shadow(0 0 38px rgba(244,200,110,0.52)) drop-shadow(0 28px 60px rgba(0,0,0,0.72))",
+        }}
+      >
         <div
-          ref={morphRef}
-          aria-hidden
-          className="pointer-events-none fixed z-[45] will-change-transform"
+          className="absolute inset-0 overflow-hidden bg-[#1a0f08]"
           style={{
-            left: morphClone.left,
-            top: morphClone.top,
-            width: morphClone.width,
-            height: morphClone.height,
-            isolation: "isolate",
-            filter: "drop-shadow(0 0 38px rgba(244,200,110,0.52)) drop-shadow(0 28px 60px rgba(0,0,0,0.72))",
+            zIndex: 1,
+            WebkitMaskImage: "url('/assets/opening/mask_crystal.webp')",
+            maskImage: "url('/assets/opening/mask_crystal.webp')",
+            WebkitMaskSize: "100% 100%",
+            maskSize: "100% 100%",
+            WebkitMaskRepeat: "no-repeat",
+            maskRepeat: "no-repeat",
           }}
         >
-          <div
-            className="absolute inset-0 overflow-hidden bg-[#1a0f08]"
-            style={{
-              zIndex: 1,
-              WebkitMaskImage: "url('/assets/opening/mask_crystal.webp')",
-              maskImage: "url('/assets/opening/mask_crystal.webp')",
-              WebkitMaskSize: "100% 100%",
-              maskSize: "100% 100%",
-              WebkitMaskRepeat: "no-repeat",
-              maskRepeat: "no-repeat",
-            }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={morphClone.imageUrl}
-              alt=""
-              className={`h-full w-full object-cover ${OBJECT_POS_CLASS[morphClone.objectPosition]}`}
-            />
-            <div
-              ref={morphSheenRef}
-              className="pointer-events-none absolute inset-[-20%]"
-              style={{
-                background:
-                  "linear-gradient(110deg, transparent 35%, rgba(255,244,206,0.55) 50%, transparent 65%)",
-                transform: "skewX(-18deg)",
-              }}
-            />
-          </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/opening/frame_crystal.webp"
+            src={groomSlot.imageUrl}
             alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-            style={{ zIndex: 10 }}
+            className={`h-full w-full object-cover ${OBJECT_POS_CLASS[groomSlot.objectPosition]}`}
+          />
+          <div
+            ref={morphSheenRef}
+            className="pointer-events-none absolute inset-[-20%]"
+            style={{
+              background:
+                "linear-gradient(110deg, transparent 35%, rgba(255,244,206,0.55) 50%, transparent 65%)",
+              transform: "skewX(-18deg)",
+            }}
           />
         </div>
-      )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/opening/frame_crystal.webp"
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+          style={{ zIndex: 10 }}
+        />
+      </div>
 
       <style jsx>{`
         .opening-rays {

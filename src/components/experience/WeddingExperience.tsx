@@ -231,11 +231,13 @@ export default function WeddingExperience({
     const clamped = clamp(next, 0, 5) as SectionId;
     const prev = expState.targetSection;
 
-    // Continuous tunnel-entry transition: Opening Slide (1) -> Groom slot4 (201) -> directly to Section 201 (NO profile modal, NO pause!)
+    // Continuous silky-smooth zoom-into-center-of-photo -> slow gentle reveal of Section 201
+    // IDENTICAL for wheel scroll, touch swipe, dot click, hint button, and direct click on slot4!
     if (prev === 1 && clamped === 2) {
       transitionLock.current = true;
       lastStepAt.current = performance.now();
-      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.15);
+      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.35);
+      // Pre-stage Section 201 3D spring smoothly behind the morph layer
       expState.targetSection = 2;
 
       openingRef.current?.playToGroom({
@@ -251,19 +253,17 @@ export default function WeddingExperience({
       return;
     }
 
-    // Smooth reversible return: Crystal 01 (2) -> Opening Slide (1)
+    // Smooth reversible slow fade back: Section 201 -> Slide 2
     if (prev === 2 && clamped === 1) {
       transitionLock.current = true;
       lastStepAt.current = performance.now();
-      if (ambientMusic.isPlaying()) ambientMusic.playTransition(0.9);
+      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.0);
       expState.targetSection = 1;
       setSection(1);
-      window.setTimeout(() => {
-        openingRef.current?.restoreFromGroom();
-      }, 60);
+      openingRef.current?.restoreFromGroom();
       window.setTimeout(() => {
         transitionLock.current = false;
-      }, 780);
+      }, 950);
       return;
     }
 
