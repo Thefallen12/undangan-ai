@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
 import { WEDDING, type PersonProfile } from "@/data/wedding";
 import { ambientMusic } from "@/lib/audio";
 
@@ -21,12 +23,136 @@ export default function CrystalHUD({
   const show = active !== null;
   const person = active === "bride" ? WEDDING.bride : WEDDING.groom;
 
+  const eyebrowRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const parentRef = useRef<HTMLDivElement>(null);
+  const metaRef = useRef<HTMLDivElement>(null);
+  const lineTopRef = useRef<SVGPathElement>(null);
+  const dotTopRef = useRef<SVGCircleElement>(null);
+  const rightWrapRef = useRef<HTMLDivElement>(null);
+  const lineBotRef = useRef<SVGPathElement>(null);
+  const dotBotRef = useRef<SVGCircleElement>(null);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+
+  // Smooth staggered cinematic reveal whenever entering or switching between 201 (Angga) & 202 (Isra)
+  useEffect(() => {
+    tlRef.current?.kill();
+
+    if (!active) {
+      gsap.set([eyebrowRef.current, nameRef.current, parentRef.current, metaRef.current, rightWrapRef.current], {
+        opacity: 0,
+      });
+      if (lineTopRef.current) gsap.set(lineTopRef.current, { strokeDashoffset: 440 });
+      if (lineBotRef.current) gsap.set(lineBotRef.current, { strokeDashoffset: 440 });
+      if (dotTopRef.current) gsap.set(dotTopRef.current, { opacity: 0, scale: 0.4 });
+      if (dotBotRef.current) gsap.set(dotBotRef.current, { opacity: 0, scale: 0.4 });
+      return;
+    }
+
+    const tl = gsap.timeline();
+    tlRef.current = tl;
+
+    // 1. Eyebrow (201 / MEMPELAI PRIA or 202 / MEMPELAI WANITA)
+    tl.fromTo(
+      eyebrowRef.current,
+      { opacity: 0, y: 12, letterSpacing: "0.38em", filter: "blur(4px)" },
+      {
+        opacity: 1,
+        y: 0,
+        letterSpacing: "0.28em",
+        filter: "blur(0px)",
+        duration: 0.78,
+        ease: "power3.out",
+      },
+      0.16,
+    )
+      // 2. Main name (ANGGA OKTA PRATAMA / ISRA RAINI) — silky blur-to-sharp upward reveal
+      .fromTo(
+        nameRef.current,
+        { opacity: 0, y: 26, filter: "blur(10px)" },
+        {
+          opacity: 1,
+          y: 0,
+          filter: "blur(0px)",
+          duration: 1.05,
+          ease: "power3.out",
+        },
+        0.3,
+      )
+      // 3. Parents line
+      .fromTo(
+        parentRef.current,
+        { opacity: 0, y: 14, filter: "blur(4px)" },
+        {
+          opacity: 1,
+          y: 0,
+          filter: "blur(0px)",
+          duration: 0.82,
+          ease: "power3.out",
+        },
+        0.54,
+      )
+      // 4. Meta line (DOC_201 — date — JAWA/ACEH)
+      .fromTo(
+        metaRef.current,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.65, ease: "power2.out" },
+        0.68,
+      );
+
+    // 5. Hairline leader line drawing smoothly toward the 3D crystal
+    if (lineTopRef.current) {
+      tl.fromTo(
+        lineTopRef.current,
+        { strokeDashoffset: 440 },
+        { strokeDashoffset: 0, duration: 1.05, ease: "power2.inOut" },
+        0.48,
+      );
+    }
+    if (dotTopRef.current) {
+      tl.fromTo(
+        dotTopRef.current,
+        { opacity: 0, scale: 0.3, transformOrigin: "center" },
+        { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
+        1.24,
+      );
+    }
+
+    // 6. Bottom-right Lihat Profil prompt + leader line
+    tl.fromTo(
+      rightWrapRef.current,
+      { opacity: 0, y: 18, filter: "blur(5px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.85, ease: "power3.out" },
+      0.62,
+    );
+    if (lineBotRef.current) {
+      tl.fromTo(
+        lineBotRef.current,
+        { strokeDashoffset: 440 },
+        { strokeDashoffset: 0, duration: 0.98, ease: "power2.inOut" },
+        0.68,
+      );
+    }
+    if (dotBotRef.current) {
+      tl.fromTo(
+        dotBotRef.current,
+        { opacity: 0, scale: 0.3, transformOrigin: "center" },
+        { opacity: 1, scale: 1, duration: 0.42, ease: "back.out(1.6)" },
+        1.32,
+      );
+    }
+
+    return () => {
+      tl.kill();
+    };
+  }, [active]);
+
   return (
     <div
       className="pointer-events-none absolute inset-0 z-20 select-none transition-opacity duration-700"
       style={{ opacity: show ? 1 : 0, visibility: show ? "visible" : "hidden" }}
     >
-      {/* Top-Left & Bottom-Left atmospheric editorial chrome matching crystal reference */}
+      {/* Top-Left & Bottom-Left atmospheric editorial chrome */}
       <div className="hidden md:block">
         <div
           className="absolute left-[4.2%] top-[5.2%] font-serif-display text-[13px] tracking-[0.22em] text-[#e7ce96]/85 uppercase"
@@ -40,70 +166,32 @@ export default function CrystalHUD({
         </div>
       </div>
 
-      {/* Subtle borderless feathered top vignette so the centered greeting reads cleanly with zero box edges */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[18%] hidden md:block"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(16,8,3,0.72) 0%, rgba(16,8,3,0.42) 52%, rgba(16,8,3,0) 100%)",
-        }}
-      />
-
-      {/* Centered Islamic Wedding Greeting — sits cleanly above both Crystal 01 & Crystal 02 */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-[9.8%] md:top-[2.8%] lg:top-[3.0%] flex justify-center px-6 md:px-0 transition-all duration-700 ease-out"
-        style={{
-          transform: show ? "translateY(0)" : "translateY(10px)",
-          opacity: show ? 1 : 0,
-        }}
-      >
-        <div className="w-full max-w-[540px] lg:max-w-[620px] text-center">
-          <div
-            className="font-serif-text italic font-medium leading-[1.16] tracking-[0.02em] gold-text"
-            style={{
-              fontSize: "clamp(15px, 1.48vw, 22px)",
-              filter: "drop-shadow(0 2px 10px rgba(8,2,2,0.96))",
-            }}
-          >
-            {WEDDING.greeting.heading}
-          </div>
-          <p
-            className="mt-1 md:mt-0.5 font-serif-text text-[#f4e5c4]/92 leading-[1.35] md:leading-[1.34]"
-            style={{
-              fontSize: "clamp(10.5px, 0.85vw, 12.5px)",
-              textShadow: "0 2px 12px rgba(6,2,2,0.98), 0 1px 4px rgba(0,0,0,0.98)",
-            }}
-          >
-            {WEDDING.greeting.body}
-          </p>
-          {/* Minimal antique-gold hairline & diamond divider */}
-          <div className="mt-2 md:mt-1.5 flex items-center justify-center gap-2.5" aria-hidden>
-            <span className="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#e8c77f]/65" />
-            <span className="h-1.5 w-1.5 rotate-45 border border-[#f2d68f]/75 bg-[#e8c77f]/25" />
-            <span className="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#e8c77f]/65" />
-          </div>
-        </div>
-      </div>
-
-      {/* Animated Leader Line + Label — Top Left (reaches the crystal edge cleanly without touching text) */}
-      <div
-        className="absolute left-[6%] top-[22.2%] md:left-[4.8%] md:top-[20.5%] lg:left-[6.2%] md:max-w-[28%] transition-all duration-700 ease-out"
-        style={{
-          transform: show ? "translateY(0)" : "translateY(14px)",
-          opacity: show ? 1 : 0,
-        }}
-      >
-        <div className="font-serif-display text-[10.5px] md:text-[12px] tracking-[0.26em] md:tracking-[0.28em] text-[#e6c37d]/85 uppercase">
+      {/* Animated Leader Line + Label — Top Left */}
+      <div className="absolute left-[6%] top-[14%] md:left-[4.8%] md:top-[20.5%] lg:left-[6.2%] md:max-w-[28%]">
+        <div
+          ref={eyebrowRef}
+          className="font-serif-display text-[10.5px] md:text-[12px] tracking-[0.28em] text-[#e6c37d]/85 uppercase opacity-0 will-change-transform"
+        >
           {person.indexLabel} / {person.roleLabel}
         </div>
-        <div className="mt-1 font-serif-display text-[20px] sm:text-[26px] md:text-[28px] lg:text-[32px] leading-[1.12] font-medium tracking-[0.05em] md:tracking-[0.06em] gold-text">
-          {person.fullName}
+        <div className="overflow-hidden py-0.5">
+          <div
+            ref={nameRef}
+            className="mt-1 font-serif-display text-[22px] sm:text-[26px] md:text-[28px] lg:text-[32px] leading-[1.12] font-medium tracking-[0.05em] md:tracking-[0.06em] gold-text opacity-0 will-change-transform"
+          >
+            {person.fullName}
+          </div>
         </div>
-        <div className="mt-1 font-serif-text italic text-[13px] md:text-[15.5px] text-[#ecd8b0]/82">
+        <div
+          ref={parentRef}
+          className="mt-1 font-serif-text italic text-[13.5px] md:text-[15.5px] text-[#ecd8b0]/82 opacity-0 will-change-transform"
+        >
           {person.childOrder} {person.fatherName}
         </div>
-        <div className="mt-2 hidden md:flex items-center gap-3 font-mono text-[9px] tracking-[0.22em] text-[#e0bf7a]/48 uppercase">
+        <div
+          ref={metaRef}
+          className="mt-2 hidden md:flex items-center gap-3 font-mono text-[9px] tracking-[0.22em] text-[#e0bf7a]/48 uppercase opacity-0"
+        >
           <span>DOC_{person.indexLabel}</span>
           <span className="h-px w-4 bg-[#e0bf7a]/35" />
           <span>{dateShort ?? WEDDING.dateShort}</span>
@@ -119,24 +207,14 @@ export default function CrystalHUD({
           aria-hidden
         >
           <path
+            ref={lineTopRef}
             d="M0 4 H250 L352 80"
             stroke="#e8c77f"
             strokeOpacity="0.68"
             strokeWidth="1.15"
-            className="transition-all duration-1000 ease-out"
-            style={{
-              strokeDasharray: 440,
-              strokeDashoffset: show ? 0 : 440,
-            }}
+            style={{ strokeDasharray: 440, strokeDashoffset: 440 }}
           />
-          <circle
-            cx="352"
-            cy="80"
-            r="3.6"
-            fill="#fff0bd"
-            className="transition-opacity duration-700 delay-500"
-            style={{ opacity: show ? 1 : 0 }}
-          />
+          <circle ref={dotTopRef} cx="352" cy="80" r="3.6" fill="#fff0bd" style={{ opacity: 0 }} />
           <circle
             cx="352"
             cy="80"
@@ -148,13 +226,10 @@ export default function CrystalHUD({
         </svg>
       </div>
 
-      {/* Interactive Prompt — Bottom Right (safe-area comfortable!) */}
+      {/* Interactive Prompt — Bottom Right */}
       <div
-        className="absolute right-[7%] bottom-[16.5%] md:right-[6.5%] md:bottom-[19%] lg:right-[8%] transition-all duration-700 ease-out delay-100"
-        style={{
-          transform: show ? "translateY(0)" : "translateY(14px)",
-          opacity: show ? 1 : 0,
-        }}
+        ref={rightWrapRef}
+        className="absolute right-[7%] bottom-[16.5%] md:right-[6.5%] md:bottom-[19%] lg:right-[8%] opacity-0 will-change-transform"
       >
         <div className="flex flex-col items-end">
           <svg
@@ -164,17 +239,14 @@ export default function CrystalHUD({
             aria-hidden
           >
             <path
+              ref={lineBotRef}
               d="M8 8 L128 68 H380"
               stroke="#e8c77f"
               strokeOpacity="0.68"
               strokeWidth="1.15"
-              className="transition-all duration-1000 ease-out"
-              style={{
-                strokeDasharray: 440,
-                strokeDashoffset: show ? 0 : 440,
-              }}
+              style={{ strokeDasharray: 440, strokeDashoffset: 440 }}
             />
-            <circle cx="8" cy="8" r="3.6" fill="#fff0bd" />
+            <circle ref={dotBotRef} cx="8" cy="8" r="3.6" fill="#fff0bd" style={{ opacity: 0 }} />
             <circle cx="8" cy="8" r="8" stroke="#f0cb7e" strokeOpacity="0.45" strokeWidth="0.9" />
           </svg>
           <button
