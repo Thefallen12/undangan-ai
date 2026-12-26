@@ -18,6 +18,7 @@ import WhatsAppGuestLink from "../WhatsAppGuestLink";
 import GuestLinkManager from "../GuestLinkManager";
 import GalleryUploadForm from "../GalleryUploadForm";
 import OpeningPhotosManager from "../OpeningPhotosManager";
+import AudioManager, { type AudioManagerState } from "../AudioManager";
 import { WEDDING, type OpeningPhotoConfig } from "@/data/wedding";
 import { getAdminUsername } from "@/lib/admin-auth";
 
@@ -29,6 +30,10 @@ const META: Record<string, { title: string; subtitle: string }> = {
   pembuka: {
     title: "Foto Slide Pembuka (Kolase)",
     subtitle: "Ganti 4 foto berbingkai (lengkung, kristal, persegi) yang muncul tepat setelah tombol BUKA UNDANGAN.",
+  },
+  lagu: {
+    title: "Lagu Latar Undangan",
+    subtitle: "Ganti musik latar khusus untuk akun pengirim ini lewat unggah file atau URL langsung.",
   },
   acara: {
     title: "Jadwal Acara",
@@ -236,6 +241,45 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
           slots={slots}
           customKeys={Array.from(ovMap.keys())}
           defaults={WEDDING.openingPhotos}
+        />
+      </SectionCard>
+    );
+  }
+
+  if (section === "lagu") {
+    const row = await prisma.weddingSetting.findUnique({
+      where: { sender_section_key: { sender, section: "audio", key: "bgm" } },
+      select: { value: true },
+    });
+    const defaultSrc = WEDDING.audio.bgm;
+    const defaultTitle = "Budi Doremi - Sabda Cinta";
+    let initial: AudioManagerState = { mode: "default", title: defaultTitle, src: defaultSrc };
+    if (row?.value) {
+      try {
+        const parsed = JSON.parse(row.value) as Partial<AudioManagerState>;
+        if (parsed && typeof parsed.src === "string" && parsed.src.trim()) {
+          initial = {
+            mode: parsed.mode === "upload" || parsed.mode === "url" ? parsed.mode : "url",
+            title: parsed.title?.trim() || "Lagu Kustom",
+            src: parsed.src.trim(),
+            updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : undefined,
+          };
+        }
+      } catch {
+        /* ignore malformed row */
+      }
+    }
+    return (
+      <SectionCard
+        title={meta.title}
+        subtitle={meta.subtitle}
+        badge={`${initial.mode === "default" ? "Bawaan" : initial.mode === "upload" ? "Upload DB" : "URL"} · ${ownerBadge}`}
+      >
+        <AudioManager
+          initial={initial}
+          defaultSrc={defaultSrc}
+          defaultTitle={defaultTitle}
+          sender={sender}
         />
       </SectionCard>
     );
@@ -595,7 +639,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   const settings = await prisma.weddingSetting.findMany({
-    where: { sender },
+    where: { sender, section: { not: "audio_file" } },
     orderBy: [{ section: "asc" }, { key: "asc" }],
   });
 

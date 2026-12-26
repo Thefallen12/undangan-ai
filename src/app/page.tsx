@@ -131,7 +131,7 @@ export default async function Page({
   let guestName: string | null = null;
   let guestLocation: string | null = null;
 
-  const [dbWishes, dbGifts, dbEvents, dbPhotos, dbOpeningRows] = await Promise.all([
+  const [dbWishes, dbGifts, dbEvents, dbPhotos, dbOpeningRows, dbAudioRow] = await Promise.all([
     prisma.wish.findMany({
       where: { sender },
       orderBy: { createdAt: "desc" },
@@ -152,7 +152,23 @@ export default async function Page({
     prisma.weddingSetting.findMany({
       where: { sender, section: "opening_slide" },
     }),
+    prisma.weddingSetting.findUnique({
+      where: { sender_section_key: { sender, section: "audio", key: "bgm" } },
+      select: { value: true },
+    }),
   ]);
+
+  let bgmUrl: string | undefined;
+  if (dbAudioRow?.value) {
+    try {
+      const parsed = JSON.parse(dbAudioRow.value) as { src?: string };
+      if (parsed && typeof parsed.src === "string" && parsed.src.trim()) {
+        bgmUrl = parsed.src.trim();
+      }
+    } catch {
+      /* ignore malformed audio metadata */
+    }
+  }
 
   if (guestRow?.active) {
     const hasSuffix = /\b(dan|&)\s+.+$/i.test(guestRow.name);
@@ -287,6 +303,7 @@ export default async function Page({
         initialGifts={initialGifts}
         initialGallery={initialGallery}
         openingPhotos={openingPhotos}
+        bgmUrl={bgmUrl}
         dbEvents={customEvents}
       />
     </main>

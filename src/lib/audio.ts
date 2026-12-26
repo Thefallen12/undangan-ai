@@ -21,7 +21,8 @@ class MuseumAudioEngine {
   private sandShimmerFilter: BiquadFilterNode | null = null;
   private sandShimmerGain: GainNode | null = null;
 
-  // Optional HTMLAudioElement BGM override
+  // Optional HTMLAudioElement BGM override (dynamically configurable from Dashboard)
+  private bgmUrl: string = WEDDING.audio.bgm;
   private customAudio: HTMLAudioElement | null = null;
   private customSource: MediaElementAudioSourceNode | null = null;
 
@@ -249,9 +250,22 @@ class MuseumAudioEngine {
     overtone.stop(t + dur + 0.12);
   }
 
+  /** Dynamically swap the background track URL (e.g. from PostgreSQL / Dashboard). */
+  public setBgmUrl(url: string | null | undefined): void {
+    const next = (url ?? "").trim() || WEDDING.audio.bgm;
+    if (next === this.bgmUrl) return;
+    this.bgmUrl = next;
+    if (this.customAudio) {
+      const wasPlaying = this.started && !this.muted;
+      this.customAudio.src = next;
+      this.customAudio.load();
+      if (wasPlaying) this.customAudio.play().catch(() => {});
+    }
+  }
+
   private initCustomBgm() {
-    if (!WEDDING.audio.bgm || !this.ctx || !this.masterGain || this.customAudio) return;
-    const a = new Audio(WEDDING.audio.bgm);
+    if (!this.bgmUrl || !this.ctx || !this.masterGain || this.customAudio) return;
+    const a = new Audio(this.bgmUrl);
     a.loop = true;
     a.preload = "auto";
     // Route custom vocal/instrumental track cleanly straight to master (bypass procedural 1900Hz LP + delay!)
@@ -272,7 +286,7 @@ class MuseumAudioEngine {
     this.started = true;
     this.muted = false;
 
-    if (WEDDING.audio.bgm) {
+    if (this.bgmUrl) {
       this.initCustomBgm();
       this.customAudio?.play().catch(() => {});
     } else {

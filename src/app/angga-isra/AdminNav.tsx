@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 const NAV = [
   ["tamu", "Tamu", "✦"],
   ["pembuka", "Foto Pembuka", "❖"],
+  ["lagu", "Lagu", "♪"],
   ["acara", "Acara", "◈"],
   ["gift", "Tanda Kasih", "◇"],
   ["ucapan", "Ucapan", "❝"],

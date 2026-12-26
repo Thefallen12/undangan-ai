@@ -64,6 +64,7 @@ export default function WeddingExperience({
   initialGifts,
   initialGallery,
   openingPhotos,
+  bgmUrl,
   dbEvents,
 }: {
   initialGuest?: string | null;
@@ -75,6 +76,7 @@ export default function WeddingExperience({
   initialGifts?: GiftAccount[];
   initialGallery?: GalleryPhoto[];
   openingPhotos?: OpeningPhotoConfig[];
+  bgmUrl?: string;
   dbEvents?: EventDetail[];
 } = {}) {
   const vp = useViewport();
@@ -115,6 +117,11 @@ export default function WeddingExperience({
   useEffect(() => {
     expState.brideFirst = brideFirst;
   }, [brideFirst]);
+
+  // Apply dynamic per-sender BGM URL configured via Dashboard (/angga-isra/lagu)
+  useEffect(() => {
+    ambientMusic.setBgmUrl(bgmUrl);
+  }, [bgmUrl]);
 
   // Sync verified guest name & location strictly from PostgreSQL (never show raw random token)
   useEffect(() => {
