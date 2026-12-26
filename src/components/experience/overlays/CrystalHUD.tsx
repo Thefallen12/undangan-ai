@@ -22,6 +22,11 @@ export default function CrystalHUD({
 }: Props) {
   const show = active !== null;
   const person = active === "bride" ? WEDDING.bride : WEDDING.groom;
+  const isBride = active === "bride";
+  const crystalEvent = isBride ? WEDDING.events.akadResepsi : WEDDING.events.ngunduhMantu;
+  const crystalDateDisplay = crystalEvent.dateDisplay ?? dateDisplay ?? WEDDING.dateDisplay;
+  const crystalDateShort = isBride ? "23 · 01 · 2027" : "30 · 01 · 2027";
+  const crystalLocation = isBride ? "LHOKSEUMAWE" : "BURNI BIUS";
 
   const eyebrowRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLDivElement>(null);
@@ -163,7 +168,7 @@ export default function CrystalHUD({
         <div
           className="absolute left-[4.2%] bottom-[5.8%] font-serif-text italic text-[17px] text-[#e6cfa2]/80"
         >
-          {dateDisplay ?? WEDDING.dateDisplay}
+          {crystalDateDisplay}
         </div>
       </div>
 
@@ -191,13 +196,13 @@ export default function CrystalHUD({
         </div>
         <div
           ref={metaRef}
-          className="mt-2 hidden md:flex items-center gap-3 font-mono text-[9px] tracking-[0.22em] text-[#e0bf7a]/48 uppercase opacity-0"
+          className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[8.5px] md:text-[9px] tracking-[0.2em] md:tracking-[0.22em] text-[#e6c886]/62 uppercase opacity-0"
         >
           <span>DOC_{person.indexLabel}</span>
           <span className="h-px w-4 bg-[#e0bf7a]/35" />
-          <span>{dateShort ?? WEDDING.dateShort}</span>
+          <span>{crystalDateShort}</span>
           <span className="h-px w-4 bg-[#e0bf7a]/35" />
-          <span>{active === "bride" ? "ACEH" : "JAWA"}</span>
+          <span>{crystalLocation}</span>
         </div>
 
         {/* Hairline SVG leader line extending cleanly from text area to the crystal bevel */}
