@@ -52,93 +52,94 @@ export default function CrystalHUD({
     const tl = gsap.timeline();
     tlRef.current = tl;
 
-    // 1. Eyebrow (201 / MEMPELAI PRIA or 202 / MEMPELAI WANITA)
+    // 1. Eyebrow (201 / MEMPELAI PRIA or 202 / MEMPELAI WANITA) — slow, airy, regal fade
     tl.fromTo(
       eyebrowRef.current,
-      { opacity: 0, y: 12, letterSpacing: "0.38em", filter: "blur(4px)" },
+      { opacity: 0, y: 14, letterSpacing: "0.42em", filter: "blur(5px)" },
       {
         opacity: 1,
         y: 0,
         letterSpacing: "0.28em",
         filter: "blur(0px)",
-        duration: 0.78,
-        ease: "power3.out",
+        duration: 1.05,
+        ease: "power2.out",
       },
-      0.16,
+      0.32,
     )
-      // 2. Main name (ANGGA OKTA PRATAMA / ISRA RAINI) — silky blur-to-sharp upward reveal
+      // 2. Main name (ANGGA OKTA PRATAMA / ISRA RAINI) — slow, silky blur-to-sharp museum reveal
       .fromTo(
         nameRef.current,
-        { opacity: 0, y: 26, filter: "blur(10px)" },
+        { opacity: 0, y: 28, scale: 0.985, filter: "blur(12px)" },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          filter: "blur(0px)",
+          duration: 1.4,
+          ease: "power2.out",
+        },
+        0.58,
+      )
+      // 3. Parents line
+      .fromTo(
+        parentRef.current,
+        { opacity: 0, y: 16, filter: "blur(5px)" },
         {
           opacity: 1,
           y: 0,
           filter: "blur(0px)",
           duration: 1.05,
-          ease: "power3.out",
+          ease: "power2.out",
         },
-        0.3,
-      )
-      // 3. Parents line
-      .fromTo(
-        parentRef.current,
-        { opacity: 0, y: 14, filter: "blur(4px)" },
-        {
-          opacity: 1,
-          y: 0,
-          filter: "blur(0px)",
-          duration: 0.82,
-          ease: "power3.out",
-        },
-        0.54,
+        1.04,
       )
       // 4. Meta line (DOC_201 — date — JAWA/ACEH)
       .fromTo(
         metaRef.current,
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.65, ease: "power2.out" },
-        0.68,
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.9, ease: "sine.out" },
+        1.32,
       );
 
-    // 5. Hairline leader line drawing smoothly toward the 3D crystal
+    // 5. Hairline leader line drawing slowly & gracefully toward the 3D crystal
     if (lineTopRef.current) {
       tl.fromTo(
         lineTopRef.current,
         { strokeDashoffset: 440 },
-        { strokeDashoffset: 0, duration: 1.05, ease: "power2.inOut" },
-        0.48,
+        { strokeDashoffset: 0, duration: 1.45, ease: "power2.inOut" },
+        0.86,
       );
     }
     if (dotTopRef.current) {
       tl.fromTo(
         dotTopRef.current,
         { opacity: 0, scale: 0.3, transformOrigin: "center" },
-        { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" },
-        1.24,
+        { opacity: 1, scale: 1, duration: 0.65, ease: "sine.out" },
+        2.05,
       );
     }
 
-    // 6. Bottom-right Lihat Profil prompt + leader line
+    // 6. Bottom-right Lihat Profil prompt + leader line — unhurried closing beat
     tl.fromTo(
       rightWrapRef.current,
-      { opacity: 0, y: 18, filter: "blur(5px)" },
-      { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.85, ease: "power3.out" },
-      0.62,
+      { opacity: 0, y: 20, filter: "blur(6px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 1.15, ease: "power2.out" },
+      1.18,
     );
     if (lineBotRef.current) {
       tl.fromTo(
         lineBotRef.current,
         { strokeDashoffset: 440 },
-        { strokeDashoffset: 0, duration: 0.98, ease: "power2.inOut" },
-        0.68,
+        { strokeDashoffset: 0, duration: 1.35, ease: "power2.inOut" },
+        1.28,
       );
     }
     if (dotBotRef.current) {
       tl.fromTo(
         dotBotRef.current,
         { opacity: 0, scale: 0.3, transformOrigin: "center" },
-        { opacity: 1, scale: 1, duration: 0.42, ease: "back.out(1.6)" },
-        1.32,
+        { opacity: 1, scale: 1, duration: 0.6, ease: "sine.out" },
+        2.32,
       );
     }
 

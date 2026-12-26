@@ -253,17 +253,18 @@ export default function WeddingExperience({
       return;
     }
 
-    // Smooth reversible slow fade back: Section 201 -> Slide 2
-    if (prev === 2 && clamped === 1) {
+    // Smooth reversible slow return: from ANY section >= 2 (201, 202, Gerbang, Acara) back to Slide 2
+    // Guarantees ZERO missing components regardless of whether scrolled up or jumped via chapter dots!
+    if (prev >= 2 && clamped === 1) {
       transitionLock.current = true;
       lastStepAt.current = performance.now();
-      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.0);
+      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.15);
       expState.targetSection = 1;
       setSection(1);
       openingRef.current?.restoreFromGroom();
       window.setTimeout(() => {
         transitionLock.current = false;
-      }, 950);
+      }, 1250);
       return;
     }
 

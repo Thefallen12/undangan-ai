@@ -374,21 +374,21 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
       // Hide original slot4 seamlessly right as persistent morph clone takes over on frame 0
       if (slot4El) tl.set(slot4El, { opacity: 0 }, 0);
 
-      // Phase A (0.00s - 0.85s): Surrounding elements gently soften, expand & fade out (zero jarring motion)
+      // Phase A (0.00s - 1.00s): Surrounding elements gently soften, expand & fade out (unhurried & elegant)
       tl.to(
         [borderRef.current, hintRef.current],
-        { opacity: 0, scale: 1.04, duration: 0.72, ease: "power2.inOut" },
+        { opacity: 0, scale: 1.04, duration: 0.88, ease: "sine.inOut" },
         0,
       )
         .to(
           [bismillahRef.current, kataRef.current],
           {
             opacity: 0,
-            y: -28,
-            scale: 1.06,
+            y: -26,
+            scale: 1.05,
             filter: "blur(8px)",
-            duration: 0.8,
-            ease: "power2.inOut",
+            duration: 0.95,
+            ease: "sine.inOut",
           },
           0,
         )
@@ -396,10 +396,10 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
           orbitalRef.current,
           {
             scale: 2.35,
-            rotation: "+=28",
+            rotation: "+=26",
             opacity: 0,
             filter: "blur(4px)",
-            duration: 1.45,
+            duration: 1.75,
             ease: "sine.inOut",
           },
           0,
@@ -413,25 +413,25 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
           el,
           {
             opacity: 0,
-            x: d.x * 1.9,
-            y: d.y * 1.9,
-            scale: 1.12,
+            x: d.x * 1.85,
+            y: d.y * 1.85,
+            scale: 1.1,
             filter: "blur(8px)",
-            duration: 0.82,
-            ease: "power2.inOut",
+            duration: 0.96,
+            ease: "sine.inOut",
           },
-          0.02,
+          0.03,
         );
       });
 
-      // Phase B (0.00s - 1.50s): One single buttery-smooth zoom straight toward the center of Angga's photo
+      // Phase B (0.00s - 1.85s): One single unhurried, silky zoom straight into center of Angga's photo
       tl.to(
         cloneEl,
         {
           x: dx,
           y: dy,
           scale: fitScale,
-          duration: 0.82,
+          duration: 1.0,
           ease: "power2.inOut",
         },
         0,
@@ -440,35 +440,35 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
           cloneEl,
           {
             scale: deepZoomScale,
-            duration: 0.88,
+            duration: 1.05,
             ease: "sine.inOut",
           },
-          0.74,
+          0.88,
         )
         .add(() => {
           emitTunnelStreaks();
-        }, 0.52);
+        }, 0.68);
 
       if (sheenEl) {
         tl.to(
           sheenEl,
-          { xPercent: 165, opacity: 0.72, duration: 0.95, ease: "sine.inOut" },
-          0.24,
+          { xPercent: 165, opacity: 0.72, duration: 1.15, ease: "sine.inOut" },
+          0.3,
         );
       }
 
-      // Phase C (0.92s - 1.90s): Slowly reveal the new Section 201 page underneath while zoomed photo dissolves smoothly
+      // Phase C (1.08s - 2.22s): Slowly and gracefully reveal Section 201 underneath
       tl.add(() => {
-        emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 26, 1.15);
+        emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 26, 1.1);
         if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover("groom");
         onMorphPeak();
-      }, 0.92);
+      }, 1.08);
 
       if (rootEl) {
         tl.to(
           rootEl,
-          { opacity: 0, duration: 0.9, ease: "power1.inOut" },
-          0.92,
+          { opacity: 0, duration: 1.1, ease: "power1.inOut" },
+          1.08,
         );
       }
 
@@ -477,10 +477,10 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
         {
           opacity: 0,
           filter: "blur(10px)",
-          duration: 0.88,
+          duration: 1.05,
           ease: "power1.inOut",
         },
-        1.02,
+        1.18,
       );
     },
 
@@ -491,46 +491,81 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
 
       const cloneEl = morphRef.current;
       const rootEl = rootRef.current;
-      if (cloneEl) gsap.set(cloneEl, { display: "none", visibility: "hidden", opacity: 0 });
-
-      const tl = gsap.timeline();
-      tlRef.current = tl;
-      if (rootEl) {
-        tl.to(rootEl, { opacity: 1, duration: 0.85, ease: "power1.inOut" }, 0);
-      }
-      tl.to(
+      const allTargets = [
+        rootEl,
         borderRef.current,
-        { opacity: 1, scale: 1, duration: 0.78, ease: "power2.out" },
-        0.08,
+        orbitalRef.current,
+        bismillahRef.current,
+        kataRef.current,
+        hintRef.current,
+        ...slotRefs.current,
+        ...shadowRefs.current,
+      ].filter(Boolean);
+      gsap.killTweensOf(allTargets);
+      if (cloneEl) {
+        gsap.killTweensOf(cloneEl);
+        gsap.set(cloneEl, { display: "none", visibility: "hidden", opacity: 0 });
+      }
+
+      // Ensure EVERY single shadow is cleanly back in its settled wall state (never lost!)
+      shadowRefs.current.forEach((sh) => {
+        if (!sh) return;
+        gsap.set(sh, { opacity: 0.88, filter: "blur(7px)", scale: 0.99, y: 6 });
+      });
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          hasPlayedRef.current = true;
+        },
+      });
+      tlRef.current = tl;
+
+      // Graceful, unhurried full restoration of Slide 2 — ZERO missing components!
+      if (rootEl) {
+        tl.to(rootEl, { opacity: 1, visibility: "visible", duration: 1.05, ease: "power1.inOut" }, 0);
+      }
+      tl.fromTo(
+        borderRef.current,
+        { opacity: 0, scale: 1.03 },
+        { opacity: 1, scale: 1, duration: 0.95, ease: "power2.out" },
+        0.1,
       )
-        .to(
+        .fromTo(
           orbitalRef.current,
-          { scale: 1, opacity: 0.88, filter: "blur(0px)", duration: 0.95, ease: "power2.out" },
-          0.04,
+          { scale: 1.55, opacity: 0, filter: "blur(4px)" },
+          { scale: 1, opacity: 0.88, filter: "blur(0px)", duration: 1.2, ease: "power2.out" },
+          0.05,
         )
-        .to(
-          [bismillahRef.current, kataRef.current],
-          {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            filter: "blur(0px)",
-            duration: 0.82,
-            stagger: 0.05,
-            ease: "power2.out",
-          },
-          0.12,
+        .fromTo(
+          bismillahRef.current,
+          { opacity: 0, y: -16, scale: 1.02, filter: "blur(5px)" },
+          { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 1.0, ease: "power2.out" },
+          0.14,
         )
-        .to(
-          hintRef.current,
-          { opacity: 1, y: 0, scale: 1, duration: 0.65, ease: "power2.out" },
-          0.35,
+        .fromTo(
+          kataRef.current,
+          { opacity: 0, y: 18, scale: 1.01, filter: "blur(5px)" },
+          { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 1.0, ease: "power2.out" },
+          0.26,
         );
 
+      // Restore all 4 framed photos smoothly with gentle staggered glide back onto the wall
       slotRefs.current.forEach((el, idx) => {
         if (!el) return;
-        tl.to(
+        const d = SLOT_LAYOUT[slots[idx].slotKey].driftOut;
+        const startAt = 0.16 + idx * 0.08;
+        tl.fromTo(
           el,
+          {
+            opacity: 0,
+            x: idx === 3 ? 0 : d.x * 0.65,
+            y: idx === 3 ? 18 : d.y * 0.65,
+            scale: idx === 3 ? 1.16 : 1.05,
+            rotateX: 0,
+            rotateY: 0,
+            rotateZ: 0,
+            filter: "blur(6px)",
+          },
           {
             opacity: 1,
             x: 0,
@@ -540,12 +575,19 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
             rotateY: 0,
             rotateZ: 0,
             filter: "blur(0px)",
-            duration: 0.85,
+            duration: 1.05,
             ease: "power2.out",
           },
-          0.08 + idx * 0.045,
+          startAt,
         );
       });
+
+      tl.fromTo(
+        hintRef.current,
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.8, ease: "sine.out" },
+        0.58,
+      );
     },
   }));
 
@@ -688,6 +730,8 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
     };
 
     if (hasPlayedRef.current) {
+      // Safety net: ensure NO component is ever left hidden when returning from any section!
+      if (rootRef.current) gsap.set(rootRef.current, { opacity: 1, visibility: "visible" });
       return;
     }
 
