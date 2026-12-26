@@ -34,23 +34,8 @@ export async function generateMetadata({
     if (guest?.sender === "202") sender = "202";
   }
 
-  const primaryEvent = await prisma.event.findFirst({
-    where: { sender, active: true },
-    orderBy: { startAt: "asc" },
-    select: { title: true, dateDisplay: true },
-  });
-
-  const title =
-    sender === "202"
-      ? "Isra Raini & Angga Okta Pratama"
-      : "Angga Okta Pratama & Isra Raini";
-  const eventLabel =
-    primaryEvent?.title ??
-    (sender === "202" ? "Akad Nikah & Resepsi pernikahan" : "Ngunduh Mantu / Resepsi pernikahan");
-  const dateDisplay =
-    primaryEvent?.dateDisplay ??
-    (sender === "202" ? "Sabtu, 23 Januari 2027" : "Sabtu, 30 Januari 2027");
-  const description = `${eventLabel} ${title} pada hari ${dateDisplay}`;
+  const title = sender === "202" ? "Isra Dan Angga" : "Angga Dan Isra";
+  const description = "Undangan ini telah terverifikasi ✅";
   const siteUrl = getSiteUrl();
   const ogImageUrl = `${siteUrl}/assets/og-couple.jpg?v=2`;
   const canonicalUrl = to ? `${siteUrl}/?to=${encodeURIComponent(to)}` : siteUrl;

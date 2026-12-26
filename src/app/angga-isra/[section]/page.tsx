@@ -173,6 +173,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
                     <td className="px-4 py-3.5 align-middle">
                       <GuestLinkManager
                         guestId={guest.id}
+                        name={guest.name}
                         slug={guest.slug}
                         sender={sender}
                         initialSuffix={guest.suffix}

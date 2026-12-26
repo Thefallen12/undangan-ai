@@ -18,11 +18,11 @@ const ogImageUrl = `${siteUrl}/assets/og-couple.jpg?v=2`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Angga Okta Pratama & Isra Raini",
-  description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+  title: "Angga Dan Isra",
+  description: "Undangan ini telah terverifikasi ✅",
   openGraph: {
-    title: "Angga Okta Pratama & Isra Raini",
-    description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+    title: "Angga Dan Isra",
+    description: "Undangan ini telah terverifikasi ✅",
     url: siteUrl,
     siteName: "Undangan Angga & Isra",
     locale: "id_ID",
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
         width: 800,
         height: 800,
         type: "image/jpeg",
-        alt: "Angga Okta Pratama & Isra Raini",
+        alt: "Angga Dan Isra",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Angga Okta Pratama & Isra Raini",
-    description: "Resepsi pernikahan Angga Okta Pratama & Isra Raini pada hari Sabtu, 30 Januari 2027",
+    title: "Angga Dan Isra",
+    description: "Undangan ini telah terverifikasi ✅",
     images: [ogImageUrl],
   },
 };

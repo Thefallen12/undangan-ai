@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { buildWhatsAppInvitationMessage } from "@/lib/whatsapp-template";
 
 type Props = {
   guestId?: string;
@@ -46,22 +47,7 @@ export default function WhatsAppGuestLink({
   const buildMessage = () => {
     const origin = (baseUrl || window.location.origin).replace(/\/$/, "");
     const inviteUrl = `${origin}/?to=${encodeURIComponent(slug)}`;
-    const displayName = /\b(dan|&)\s+.+$/i.test(name) ? name : `${name} dan ${suffix}`;
-    const coupleLine =
-      sender === "202"
-        ? "Isra Raini & Angga Okta Pratama"
-        : "Angga Okta Pratama & Isra Raini";
-    return (
-      `Assalamu'alaikum. Wr. Wb.\n\n` +
-      `Dengan Rahmat dan Ridho Allah SWT. Kami bermaksud memberikan kabar gembira, serta memohon do'a restu Bapak/Ibu/Saudara/i pada acara pernikahan kami,\n\n` +
-      `${coupleLine}\n\n` +
-      `Kepada Yth: ${displayName}\n` +
-      `klik tautan berikut untuk menuju undangan pernikahan kami.\n\n` +
-      `${inviteUrl}\n\n` +
-      `Merupakan suatu kehormatan dan kebahagiaan apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan do’a restu pada acara Pernikahan kami.\n\n` +
-      `Atas perhatiannya kami sampaikan terimakasih.\n\n` +
-      `Wassalamu'alaikum. Wr. Wb`
-    );
+    return buildWhatsAppInvitationMessage({ name, suffix, inviteUrl, sender });
   };
 
   const copyMessage = async () => {

@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { regenerateGuestToken, updateGuestSuffix } from "./actions";
+import { buildWhatsAppInvitationMessage } from "@/lib/whatsapp-template";
 
 type Props = {
   guestId: string;
+  name: string;
   slug: string;
   sender: "201" | "202";
   initialSuffix: string;
@@ -15,6 +17,7 @@ const OPTIONS = ["Partner", "Keluarga", "Keluarga Besar"];
 
 export default function GuestLinkManager({
   guestId,
+  name,
   slug: initialSlug,
   sender,
   initialSuffix,
@@ -50,8 +53,14 @@ export default function GuestLinkManager({
   };
 
   const copyLink = async () => {
+    const message = buildWhatsAppInvitationMessage({
+      name,
+      suffix,
+      inviteUrl: link,
+      sender,
+    });
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(message);
     } catch {
       /* ignore */
     }
