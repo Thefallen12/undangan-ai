@@ -87,6 +87,10 @@ export const WEDDING = {
   // Target countdown (WIB — Acara Resepsi di Kediaman Mempelai Pria). Easily editable here.
   targetDateIso: "2027-01-30T10:00:00+07:00",
   coupleShort: "Angga & Isra",
+  transitions: {
+    // Jika true, saat scroll dari Slide Pembuka ke Crystal 01, modal profil Angga otomatis terbuka setelah jeda singkat.
+    autoOpenGroomProfile: false,
+  },
   heroTagline: ["Meniti langkah bersama", "dalam ikatan suci pernikahan."],
   openingPhotos: [
     {
@@ -144,7 +148,7 @@ export const WEDDING = {
   },
   groom: {
     id: "groom",
-    indexLabel: "01",
+    indexLabel: "201",
     roleLabel: "MEMPELAI PRIA",
     shortName: "Angga",
     fullName: "Angga Okta Pratama",
@@ -167,7 +171,7 @@ export const WEDDING = {
   } satisfies PersonProfile,
   bride: {
     id: "bride",
-    indexLabel: "02",
+    indexLabel: "202",
     roleLabel: "MEMPELAI WANITA",
     shortName: "Isra",
     fullName: "Isra Raini",

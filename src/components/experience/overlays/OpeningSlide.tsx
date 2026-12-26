@@ -1,14 +1,23 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import gsap from "gsap";
 import { WEDDING, type OpeningPhotoConfig } from "@/data/wedding";
 import { ambientMusic } from "@/lib/audio";
+
+export type OpeningSlideHandle = {
+  playToGroom: (cbs: {
+    onMorphPeak: () => void;
+    onComplete: () => void;
+  }) => void;
+  restoreFromGroom: () => void;
+};
 
 type Props = {
   visible: boolean;
   photos?: OpeningPhotoConfig[];
   onScrollNext: () => void;
+  onClickGroomFrame: () => void;
 };
 
 type DustMote = {
@@ -21,9 +30,29 @@ type DustMote = {
   life: number;
   maxLife: number;
   burst: boolean;
+  streak?: boolean;
 };
 
-const CRYSTAL_CLIP = "polygon(50% 1.5%, 99% 21%, 99% 79%, 50% 98.5%, 1% 79%, 1% 21%)";
+type MorphClone = {
+  imageUrl: string;
+  objectPosition: OpeningPhotoConfig["objectPosition"];
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+const MASK_IMG: Record<OpeningPhotoConfig["shape"], string> = {
+  arch: "/assets/opening/mask_arch.webp",
+  crystal: "/assets/opening/mask_crystal.webp",
+  rect: "/assets/opening/mask_rect.webp",
+};
+
+const FRAME_IMG: Record<OpeningPhotoConfig["shape"], string> = {
+  arch: "/assets/opening/frame_arch.webp",
+  crystal: "/assets/opening/frame_crystal.webp",
+  rect: "/assets/opening/frame_rect.webp",
+};
 
 const OBJECT_POS_CLASS: Record<OpeningPhotoConfig["objectPosition"], string> = {
   top: "object-top",
@@ -38,6 +67,7 @@ const SLOT_LAYOUT: Record<
     style: React.CSSProperties;
     z: number;
     enterTilt: { x: number; y: number; z: number; dx: number; dy: number };
+    driftOut: { x: number; y: number };
     par: number;
     burstOrigin: [number, number];
   }
@@ -47,6 +77,7 @@ const SLOT_LAYOUT: Record<
     style: { left: "26.5%", top: "0%", width: "49%", aspectRatio: "790 / 1200" },
     z: 10,
     enterTilt: { x: 11, y: -3, z: -2.5, dx: 0, dy: -36 },
+    driftOut: { x: 18, y: -42 },
     par: 6,
     burstOrigin: [0.5, 0.29],
   },
@@ -55,6 +86,7 @@ const SLOT_LAYOUT: Record<
     style: { left: "2%", top: "24.5%", width: "33%", aspectRatio: "619 / 1000" },
     z: 20,
     enterTilt: { x: 12, y: 7, z: -5.5, dx: -26, dy: -24 },
+    driftOut: { x: -46, y: -14 },
     par: 12,
     burstOrigin: [0.185, 0.45],
   },
@@ -63,14 +95,16 @@ const SLOT_LAYOUT: Record<
     style: { left: "46%", top: "42%", width: "51.5%", aspectRatio: "900 / 1185" },
     z: 25,
     enterTilt: { x: 10, y: -6, z: 3.5, dx: 24, dy: -28 },
+    driftOut: { x: 48, y: 24 },
     par: 10,
     burstOrigin: [0.715, 0.72],
   },
   slot4: {
-    // Smaller faceted octagonal crystal frame — bottom-left
+    // Smaller faceted octagonal crystal frame — bottom-left (Groom interactive trigger!)
     style: { left: "16%", top: "62.5%", width: "26.5%", aspectRatio: "619 / 1000" },
     z: 30,
     enterTilt: { x: 13, y: 5, z: -4, dx: -18, dy: -26 },
+    driftOut: { x: 0, y: 0 },
     par: 14,
     burstOrigin: [0.29, 0.80],
   },
@@ -80,19 +114,41 @@ function FramedSlot({
   photo,
   setRef,
   setShadowRef,
+  onClick,
 }: {
   photo: OpeningPhotoConfig;
   setRef: (el: HTMLDivElement | null) => void;
   setShadowRef: (el: HTMLDivElement | null) => void;
+  onClick?: () => void;
 }) {
   const layout = SLOT_LAYOUT[photo.slotKey];
   const posClass = OBJECT_POS_CLASS[photo.objectPosition] ?? "object-top";
+  const maskUrl = MASK_IMG[photo.shape];
+  const frameUrl = FRAME_IMG[photo.shape];
+  const interactive = Boolean(onClick);
 
   return (
     <div
       ref={setRef}
       data-par={layout.par}
-      className="opening-slot absolute will-change-transform"
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={interactive ? "Lihat profil Angga Okta Pratama" : undefined}
+      onClick={onClick}
+      onMouseEnter={interactive ? () => ambientMusic.playHover() : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+      className={`opening-slot absolute will-change-transform ${
+        interactive ? "group cursor-pointer focus:outline-none" : ""
+      }`}
       style={{
         ...layout.style,
         zIndex: layout.z,
@@ -104,58 +160,45 @@ function FramedSlot({
       <div
         ref={setShadowRef}
         aria-hidden
-        className="pointer-events-none absolute -z-10"
+        className="pointer-events-none absolute inset-0"
         style={{
-          inset: photo.shape === "arch" ? "12% 8.5% 5% 8.5%" : "6% 8%",
-          borderRadius: photo.shape === "arch" ? "50% 50% 0 0 / 40% 40% 0 0" : "4px",
-          clipPath: photo.shape === "crystal" ? CRYSTAL_CLIP : undefined,
-          boxShadow: "0 34px 58px rgba(0,0,0,0.82), 0 0 26px rgba(224,180,96,0.16)",
-          background: "rgba(0,0,0,0.45)",
+          zIndex: 0,
+          WebkitMaskImage: `url('${maskUrl}')`,
+          maskImage: `url('${maskUrl}')`,
+          WebkitMaskSize: "100% 100%",
+          maskSize: "100% 100%",
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+          background: "rgba(0,0,0,0.58)",
           filter: "blur(18px)",
           opacity: 0.72,
           transform: "translate3d(0, 22px, 0) scale(1.06)",
         }}
       />
 
-      {/* Clipped photo window aligned pixel-perfectly behind the transparent frame */}
+      {/* Pixel-exact flood-filled mask guarantees ZERO pixels leak outside ANY frame edge or crystal bevel */}
       <div
-        className="absolute overflow-hidden bg-[#1a0f08]"
-        style={
-          photo.shape === "arch"
-            ? {
-                zIndex: 1,
-                top: "12.0%",
-                bottom: "5.0%",
-                left: "8.4%",
-                right: "8.4%",
-                borderRadius: "50% 50% 0 0 / 40% 40% 0 0",
-              }
-            : photo.shape === "crystal"
-              ? {
-                  zIndex: 1,
-                  top: "6%",
-                  bottom: "6%",
-                  left: "8.2%",
-                  right: "8.2%",
-                  clipPath: CRYSTAL_CLIP,
-                }
-              : {
-                  zIndex: 1,
-                  top: "6.4%",
-                  bottom: "6.4%",
-                  left: "8.2%",
-                  right: "8.4%",
-                }
-        }
+        className="absolute inset-0 overflow-hidden bg-[#1a0f08]"
+        style={{
+          zIndex: 1,
+          WebkitMaskImage: `url('${maskUrl}')`,
+          maskImage: `url('${maskUrl}')`,
+          WebkitMaskSize: "100% 100%",
+          maskSize: "100% 100%",
+          WebkitMaskRepeat: "no-repeat",
+          maskRepeat: "no-repeat",
+        }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={photo.imageUrl}
           alt={photo.label}
-          className={`h-full w-full object-cover ${posClass} transition-transform duration-700`}
+          className={`h-full w-full object-cover ${posClass} transition-transform duration-700 ${
+            interactive ? "group-hover:scale-105" : ""
+          }`}
           draggable={false}
         />
-        {/* Subtle warm antique gallery glaze & gentle light sheen */}
+        {/* Subtle warm antique gallery glaze */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"
@@ -164,45 +207,49 @@ function FramedSlot({
               "linear-gradient(135deg, rgba(255,232,175,0.10) 0%, rgba(255,232,175,0) 42%, rgba(20,10,4,0.22) 100%)",
           }}
         />
+        {/* Sliding specular sheen strictly masked inside frame */}
+        <div aria-hidden className="opening-glint pointer-events-none absolute inset-0" />
       </div>
 
-      {/* Independent transparent ornate frame overlay */}
+      {/* Independent transparent ornate frame overlay strictly on top (zIndex: 10) */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={
-          photo.shape === "arch"
-            ? "/assets/opening/frame_arch.webp"
-            : photo.shape === "crystal"
-              ? "/assets/opening/frame_crystal.webp"
-              : "/assets/opening/frame_rect.webp"
-        }
+        src={frameUrl}
         alt=""
         aria-hidden
         draggable={false}
-        className="pointer-events-none absolute inset-0 block h-full w-full select-none object-contain"
+        className={`pointer-events-none absolute inset-0 block h-full w-full select-none object-contain transition-all duration-500 ${
+          interactive ? "group-hover:brightness-115" : ""
+        }`}
         style={{
           zIndex: 10,
           filter:
             photo.shape === "crystal"
-              ? "drop-shadow(0 0 12px rgba(244,200,110,0.28))"
+              ? interactive
+                ? "drop-shadow(0 0 14px rgba(244,200,110,0.4))"
+                : "drop-shadow(0 0 12px rgba(244,200,110,0.28))"
               : "drop-shadow(0 4px 10px rgba(0,0,0,0.45))",
         }}
       />
 
-      {/* Subtle sliding specular glint across frame edges */}
-      <div
-        aria-hidden
-        className="opening-glint pointer-events-none absolute inset-0 z-20 overflow-hidden"
-        style={{
-          borderRadius: photo.shape === "arch" ? "50% 50% 0 0 / 38% 38% 0 0" : "4px",
-          clipPath: photo.shape === "crystal" ? CRYSTAL_CLIP : undefined,
-        }}
-      />
+      {/* Subtle golden interactive cue on Groom crystal (slot4) */}
+      {interactive && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f0cf84]/45 bg-[#1b1008]/78 px-2 py-0.5 font-serif-display text-[8px] tracking-[0.16em] text-[#f5dfb0]/90 uppercase opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          style={{ zIndex: 20 }}
+        >
+          Angga ↗
+        </div>
+      )}
     </div>
   );
 }
 
-export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
+const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide(
+  { visible, photos, onScrollNext, onClickGroomFrame },
+  ref,
+) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const collageRef = useRef<HTMLDivElement>(null);
@@ -211,17 +258,291 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
   const orbitalRef = useRef<HTMLImageElement>(null);
   const borderRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLButtonElement>(null);
+  const morphRef = useRef<HTMLDivElement>(null);
+  const morphSheenRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
   const shadowRefs = useRef<(HTMLDivElement | null)[]>([null, null, null, null]);
   const hasPlayedRef = useRef(false);
+  const isTransitioningRef = useRef(false);
   const dustRef = useRef<DustMote[]>([]);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const [morphClone, setMorphClone] = useState<MorphClone | null>(null);
 
   const slots = photos && photos.length === 4 ? photos : WEDDING.openingPhotos;
+  const groomSlot = slots[3] ?? WEDDING.openingPhotos[3];
 
-  // Ambient floating dust motes + burst puff emitter on Canvas2D (runs only when visible)
+  const emitBurstAtScreen = (screenX: number, screenY: number, count = 26, speedMult = 1) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const cRect = canvas.getBoundingClientRect();
+    const cx = screenX - cRect.left;
+    const cy = screenY - cRect.top;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.6 + Math.random() * 2.2) * speedMult;
+      dustRef.current.push({
+        x: cx + (Math.random() - 0.5) * 44,
+        y: cy + (Math.random() - 0.5) * 32,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.25,
+        r: 1.1 + Math.random() * 2.2,
+        alpha: 0.52 + Math.random() * 0.45,
+        life: 0,
+        maxLife: 44 + Math.floor(Math.random() * 34),
+        burst: true,
+      });
+    }
+  };
+
+  const emitTunnelStreaks = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    const cx = w / 2;
+    const cy = h / 2;
+    for (let i = 0; i < 44; i++) {
+      const ang = (Math.PI * 2 * i) / 44 + (Math.random() - 0.5) * 0.14;
+      const spd = 7.5 + Math.random() * 11.5;
+      const dist = 28 + Math.random() * 68;
+      dustRef.current.push({
+        x: cx + Math.cos(ang) * dist,
+        y: cy + Math.sin(ang) * dist,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: 1.0 + Math.random() * 1.4,
+        alpha: 0.45 + Math.random() * 0.45,
+        life: 0,
+        maxLife: 34 + Math.floor(Math.random() * 18),
+        burst: true,
+        streak: true,
+      });
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    playToGroom: ({ onMorphPeak, onComplete }) => {
+      if (isTransitioningRef.current) return;
+      isTransitioningRef.current = true;
+      tlRef.current?.kill();
+
+      const slot4El = slotRefs.current[3];
+      const rect = slot4El?.getBoundingClientRect();
+
+      if (!rect || rect.width < 10) {
+        onMorphPeak();
+        window.setTimeout(() => {
+          isTransitioningRef.current = false;
+          onComplete();
+        }, 650);
+        return;
+      }
+
+      setMorphClone({
+        imageUrl: groomSlot.imageUrl,
+        objectPosition: groomSlot.objectPosition,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      });
+
+      emitBurstAtScreen(rect.left + rect.width / 2, rect.top + rect.height / 2, 26, 1.3);
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          setMorphClone(null);
+          isTransitioningRef.current = false;
+          onComplete();
+        },
+      });
+      tlRef.current = tl;
+
+      // Single continuous tunnel-entry motion (zero pause, ~1.3s total!)
+      tl.to(
+        [borderRef.current, hintRef.current],
+        { opacity: 0, scale: 1.08, duration: 0.48, ease: "power2.in" },
+        0,
+      )
+        .to(
+          [bismillahRef.current, kataRef.current],
+          {
+            opacity: 0,
+            y: -64,
+            scale: 1.12,
+            filter: "blur(10px)",
+            duration: 0.56,
+            ease: "power2.in",
+          },
+          0,
+        )
+        // Orbital rings rapidly expand & spin outward like concentric gateway tunnel rings
+        .to(
+          orbitalRef.current,
+          {
+            scale: 3.1,
+            rotation: "+=48",
+            opacity: 0,
+            filter: "blur(5px)",
+            duration: 1.05,
+            ease: "power2.inOut",
+          },
+          0,
+        );
+
+      // Other 3 frames (slot1, slot2/202, slot3) rush outward past camera edges
+      [0, 1, 2].forEach((idx) => {
+        const el = slotRefs.current[idx];
+        if (!el) return;
+        const d = SLOT_LAYOUT[slots[idx].slotKey].driftOut;
+        tl.to(
+          el,
+          {
+            opacity: 0,
+            x: d.x * 2.9,
+            y: d.y * 2.9,
+            scale: 1.24,
+            filter: "blur(10px)",
+            duration: 0.58,
+            ease: "power2.in",
+          },
+          0,
+        );
+      });
+
+      if (slot4El) {
+        tl.set(slot4El, { opacity: 0 }, 0.02);
+      }
+
+      const targetH = Math.min(window.innerHeight * 0.68, window.innerWidth < 768 ? 380 : 540);
+      const centerScale = targetH / Math.max(rect.height, 1);
+      const dx = window.innerWidth / 2 - (rect.left + rect.width / 2);
+      const dy = window.innerHeight / 2 - (rect.top + rect.height / 2);
+
+      // Wait 1 rAF so morphRef mounts before continuous center->tunnel plunge
+      window.requestAnimationFrame(() => {
+        const cloneEl = morphRef.current;
+        const sheenEl = morphSheenRef.current;
+        if (!cloneEl) return;
+
+        gsap.set(cloneEl, {
+          x: 0,
+          y: 0,
+          scale: 1,
+          rotateY: 0,
+          opacity: 1,
+          filter: "blur(0px)",
+          transformPerspective: 1000,
+        });
+
+        // Continuous fluid plunge: enlarge + center + push straight through (zero pause!)
+        tl.to(
+          cloneEl,
+          {
+            x: dx,
+            y: dy,
+            scale: centerScale * 1.38,
+            rotateY: 14,
+            duration: 1.05,
+            ease: "expo.inOut",
+          },
+          0.04,
+        )
+          // Fire radial tunnel warp streaks & handoff peak seamlessly mid-rush
+          .add(() => {
+            emitTunnelStreaks();
+          }, 0.34)
+          .add(() => {
+            emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 30, 1.6);
+            if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover("groom");
+            onMorphPeak();
+          }, 0.64)
+          // Cross-fade smoothly into real settled 3D Crystal 201 (zero abrupt flash/cut)
+          .to(
+            cloneEl,
+            {
+              opacity: 0,
+              filter: "blur(6px)",
+              duration: 0.46,
+              ease: "power2.out",
+            },
+            0.78,
+          );
+
+        if (sheenEl) {
+          tl.fromTo(
+            sheenEl,
+            { xPercent: -140, opacity: 0.9 },
+            { xPercent: 160, opacity: 0, duration: 0.72, ease: "power2.inOut" },
+            0.22,
+          );
+        }
+      });
+    },
+
+    restoreFromGroom: () => {
+      tlRef.current?.kill();
+      setMorphClone(null);
+      isTransitioningRef.current = false;
+
+      const tl = gsap.timeline();
+      tlRef.current = tl;
+      tl.fromTo(
+        borderRef.current,
+        { opacity: 0, scale: 1.05 },
+        { opacity: 1, scale: 1, duration: 0.62, ease: "power3.out" },
+        0.04,
+      )
+        .fromTo(
+          orbitalRef.current,
+          { scale: 1.9, opacity: 0, filter: "blur(4px)" },
+          { scale: 1, opacity: 0.88, filter: "blur(0px)", duration: 0.78, ease: "expo.out" },
+          0,
+        )
+        .to(
+          [bismillahRef.current, kataRef.current],
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            filter: "blur(0px)",
+            duration: 0.65,
+            stagger: 0.04,
+            ease: "power3.out",
+          },
+          0.08,
+        )
+        .to(
+          hintRef.current,
+          { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power2.out" },
+          0.26,
+        );
+
+      slotRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        tl.to(
+          el,
+          {
+            opacity: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
+            rotateX: 0,
+            rotateY: 0,
+            rotateZ: 0,
+            filter: "blur(0px)",
+            duration: 0.68,
+            ease: "expo.out",
+          },
+          0.05 + idx * 0.035,
+        );
+      });
+    },
+  }));
+
+  // Ambient floating dust motes + burst puff emitter on Canvas2D (runs only when visible or morphing)
   useEffect(() => {
-    if (!visible) return;
+    if (!visible && !morphClone) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -237,7 +558,6 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
     resize();
     window.addEventListener("resize", resize);
 
-    // Seed gentle ambient floating golden dust motes
     const w0 = canvas.clientWidth || 390;
     const h0 = canvas.clientHeight || 844;
     if (dustRef.current.length < 24) {
@@ -269,6 +589,20 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
         p.life += 1;
 
         if (p.burst) {
+          if (p.streak) {
+            const k = 1 - p.life / p.maxLife;
+            if (k <= 0) {
+              list.splice(i, 1);
+              continue;
+            }
+            ctx.strokeStyle = `rgba(255, 232, 168, ${p.alpha * k})`;
+            ctx.lineWidth = p.r;
+            ctx.beginPath();
+            ctx.moveTo(p.x - p.vx * 2.8, p.y - p.vy * 2.8);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            continue;
+          }
           p.vx *= 0.96;
           p.vy *= 0.96;
           p.vy -= 0.015;
@@ -307,13 +641,13 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [visible]);
+  }, [visible, morphClone]);
 
   // Subtle cursor parallax (desktop) so the 4 layered frames shift with museum depth
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || isTransitioningRef.current) return;
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || isTransitioningRef.current) return;
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = (e.clientY / window.innerHeight) * 2 - 1;
       const els = rootRef.current?.querySelectorAll<HTMLElement>("[data-par]");
@@ -335,47 +669,20 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
 
   // Choreographed 3-Phase Entrance: Phase 1 (Text & Border) -> Phase 2 (Hanging Photos 1 by 1) -> Phase 3 (Idle)
   useEffect(() => {
-    if (!visible) return;
-    const canvas = canvasRef.current;
+    if (!visible || isTransitioningRef.current) return;
 
     const emitBurst = (normX: number, normY: number) => {
       const box = collageRef.current;
-      if (!box || !canvas) return;
-      const cRect = canvas.getBoundingClientRect();
+      if (!box) return;
       const bRect = box.getBoundingClientRect();
-      const cx = bRect.left - cRect.left + bRect.width * normX;
-      const cy = bRect.top - cRect.top + bRect.height * normY;
-      for (let i = 0; i < 24; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 0.6 + Math.random() * 2.1;
-        dustRef.current.push({
-          x: cx + (Math.random() - 0.5) * 44,
-          y: cy + (Math.random() - 0.5) * 32,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd - 0.25,
-          r: 1.1 + Math.random() * 2.1,
-          alpha: 0.5 + Math.random() * 0.45,
-          life: 0,
-          maxLife: 42 + Math.floor(Math.random() * 34),
-          burst: true,
-        });
-      }
+      emitBurstAtScreen(bRect.left + bRect.width * normX, bRect.top + bRect.height * normY, 24, 1);
     };
 
-    tlRef.current?.kill();
-
-    // Revisiting after initial placement: smooth quick settle without jarring reset
     if (hasPlayedRef.current) {
-      gsap.set([borderRef.current, orbitalRef.current, bismillahRef.current, kataRef.current, hintRef.current], {
-        opacity: 1,
-        y: 0,
-      });
-      slotRefs.current.forEach((el) => {
-        if (el) gsap.set(el, { opacity: 1, scale: 1, rotateX: 0, rotateY: 0, rotateZ: 0, y: 0, x: 0 });
-      });
       return;
     }
 
+    tlRef.current?.kill();
     const tl = gsap.timeline({
       onComplete: () => {
         hasPlayedRef.current = true;
@@ -417,7 +724,6 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
       const meta = SLOT_LAYOUT[slot.slotKey];
       const startAt = 0.72 + idx * 0.56;
 
-      // Held lifted above the wall with 3D perspective tilt & distant soft shadow
       gsap.set(el, {
         opacity: 0,
         scale: 1.21,
@@ -437,14 +743,9 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
         });
       }
 
-      // Weighted deceleration landing onto the wall
       tl.to(
         el,
-        {
-          opacity: 1,
-          duration: 0.32,
-          ease: "power2.out",
-        },
+        { opacity: 1, duration: 0.32, ease: "power2.out" },
         startAt,
       )
         .to(
@@ -465,19 +766,12 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
           },
           startAt,
         )
-        // Micro pendulum rest as frame touches the wall
         .to(
           el,
-          {
-            scale: 1,
-            rotateZ: 0,
-            duration: 0.36,
-            ease: "sine.out",
-          },
+          { scale: 1, rotateZ: 0, duration: 0.36, ease: "sine.out" },
           startAt + 0.76,
         );
 
-      // Shadow tightens, darkens & sharpens precisely at wall contact
       if (sh) {
         tl.to(
           sh,
@@ -502,162 +796,216 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
     );
 
     return () => {
-      tlRef.current?.kill();
+      if (!isTransitioningRef.current) tlRef.current?.kill();
     };
   }, [visible, slots]);
 
   return (
-    <div
-      ref={rootRef}
-      className="absolute inset-0 z-20 overflow-hidden select-none transition-opacity duration-700"
-      style={{
-        opacity: visible ? 1 : 0,
-        visibility: visible ? "visible" : "hidden",
-        pointerEvents: visible ? "auto" : "none",
-      }}
-    >
-      {/* Warm espresso-bronze background with descending golden spotlight rays */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/assets/opening/bg.jpg"
-        alt=""
-        aria-hidden
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
-      />
+    <>
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
+        ref={rootRef}
+        className="absolute inset-0 z-20 overflow-hidden select-none transition-opacity duration-700"
         style={{
-          background:
-            "radial-gradient(ellipse 75% 58% at 50% 6%, rgba(255,216,138,0.18) 0%, rgba(44,26,12,0.22) 52%, rgba(16,9,4,0.72) 100%)",
-        }}
-      />
-
-      {/* Gently swaying volumetric top golden rays */}
-      <div
-        aria-hidden
-        className="opening-rays pointer-events-none absolute inset-x-[-10%] top-[-10%] h-[58%]"
-        style={{
-          background:
-            "conic-gradient(from 180deg at 50% 0%, transparent 0deg, rgba(255,214,132,0.14) 16deg, transparent 34deg, rgba(255,214,132,0.10) 48deg, transparent 66deg, transparent 360deg)",
-          filter: "blur(10px)",
-          mixBlendMode: "screen",
-        }}
-      />
-
-      {/* Canvas2D ambient golden dust & frame-contact burst puffs */}
-      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 z-[5] h-full w-full" />
-
-      {/* Outer double hairline antique-gold filigree border (full-bleed Garis Samping on mobile, crisp double frame + corners on desktop) */}
-      <div ref={borderRef} aria-hidden className="pointer-events-none absolute inset-0 z-[6]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/assets/opening/border.webp"
-          alt=""
-          className="h-full w-full object-fill opacity-90 lg:hidden"
-        />
-        <div
-          className="hidden lg:block absolute inset-3"
-          style={{
-            borderStyle: "solid",
-            borderWidth: "clamp(48px, 5.2vw, 72px)",
-            borderColor: "transparent",
-            borderImageSource: "url('/assets/profile_frame.webp')",
-            borderImageSlice: 190,
-            borderImageRepeat: "stretch",
-            opacity: 0.88,
-            filter: "brightness(1.12)",
-          }}
-        />
-      </div>
-
-      {/* Main Responsive Content: vertical 9:16 stack on mobile matching reference, 2-column balanced gallery on desktop */}
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[1320px] flex-col items-center justify-between px-5 pt-[clamp(40px,6.2dvh,60px)] pb-[max(106px,calc(env(safe-area-inset-bottom,0px)+98px))] lg:grid lg:grid-cols-[minmax(380px,46%)_1fr] lg:items-center lg:gap-10 lg:px-[6%] lg:py-10">
-        {/* Left / Top: Bismillah Calligraphy + Invitation Text Card */}
-        <div className="flex w-full max-w-[400px] flex-col items-center lg:max-w-[540px]">
-          <div ref={bismillahRef} className="w-[70%] max-w-[270px] lg:w-[82%] lg:max-w-[390px]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/opening/bismillah.webp"
-              alt="Bismillahirrahmanirrahim"
-              draggable={false}
-              className="block w-full object-contain"
-              style={{
-                filter: "drop-shadow(0 2px 16px rgba(244,200,108,0.34))",
-              }}
-            />
-          </div>
-
-          <div
-            ref={kataRef}
-            className="mt-1 sm:mt-2 lg:mt-4 w-full max-w-[340px] lg:max-w-[500px]"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/opening/kata2.webp"
-              alt="Dengan memohon rahmat dan ridho Allah SWT, tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri dan memberikan doa restu pada acara pernikahan kami:"
-              draggable={false}
-              className="block w-full object-contain"
-              style={{
-                filter: "drop-shadow(0 16px 34px rgba(0,0,0,0.58))",
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Right / Bottom: Celestial Orbital Backdrop + 4-Photo Layered Collage */}
-        <div className="relative flex w-full flex-1 items-center justify-center lg:h-full lg:flex-none">
-          <div
-            ref={collageRef}
-            className="relative aspect-[390/455] w-full max-w-[min(86vw,346px,45dvh)] lg:max-w-[min(46vw,540px,78dvh)]"
-            style={{ perspective: "1000px" }}
-          >
-            {/* Slow rotating golden celestial orbital rings & floating crystal shards BEHIND photos */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              ref={orbitalRef}
-              src="/assets/opening/orbital.webp"
-              alt=""
-              aria-hidden
-              draggable={false}
-              className="opening-orbital pointer-events-none absolute left-1/2 top-[48%] z-0 w-[118%] max-w-none -translate-x-1/2 -translate-y-1/2 select-none object-contain"
-              style={{
-                filter: "drop-shadow(0 0 18px rgba(242,198,108,0.28))",
-              }}
-            />
-
-            {/* 4 Independent Framed Photo Slots */}
-            {slots.map((photo, idx) => (
-              <FramedSlot
-                key={photo.slotKey}
-                photo={photo}
-                setRef={(el) => {
-                  slotRefs.current[idx] = el;
-                }}
-                setShadowRef={(el) => {
-                  shadowRefs.current[idx] = el;
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Subtle scroll/swipe prompt cleanly above mobile chapter dock, centered at bottom on desktop */}
-      <button
-        ref={hintRef}
-        type="button"
-        onClick={onScrollNext}
-        aria-label="Geser untuk melihat mempelai"
-        className="pointer-events-auto absolute bottom-[max(80px,calc(env(safe-area-inset-bottom,0px)+74px))] sm:bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 whitespace-nowrap font-serif-text italic text-[12px] sm:text-[13px] tracking-[0.03em] text-[#ecd296]/86 transition hover:text-[#fff2c8] cursor-pointer"
-        style={{
-          opacity: 0,
-          textShadow: "0 2px 10px rgba(0,0,0,0.96)",
+          opacity: visible ? 1 : 0,
+          visibility: visible || morphClone ? "visible" : "hidden",
+          pointerEvents: visible ? "auto" : "none",
         }}
       >
-        <span>Geser untuk melihat mempelai</span>
-        <span className="animate-bounce text-[12px]">↓</span>
-      </button>
+        {/* Warm espresso-bronze background with descending golden spotlight rays */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/opening/bg.jpg"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 75% 58% at 50% 6%, rgba(255,216,138,0.18) 0%, rgba(44,26,12,0.22) 52%, rgba(16,9,4,0.72) 100%)",
+          }}
+        />
+
+        {/* Gently swaying volumetric top golden rays */}
+        <div
+          aria-hidden
+          className="opening-rays pointer-events-none absolute inset-x-[-10%] top-[-10%] h-[58%]"
+          style={{
+            background:
+              "conic-gradient(from 180deg at 50% 0%, transparent 0deg, rgba(255,214,132,0.14) 16deg, transparent 34deg, rgba(255,214,132,0.10) 48deg, transparent 66deg, transparent 360deg)",
+            filter: "blur(10px)",
+            mixBlendMode: "screen",
+          }}
+        />
+
+        {/* Canvas2D ambient golden dust & frame-contact burst puffs */}
+        <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 z-[5] h-full w-full" />
+
+        {/* Outer double hairline antique-gold filigree border */}
+        <div ref={borderRef} aria-hidden className="pointer-events-none absolute inset-0 z-[6]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/opening/border.webp"
+            alt=""
+            className="h-full w-full object-fill opacity-90 lg:hidden"
+          />
+          <div
+            className="hidden lg:block absolute inset-3"
+            style={{
+              borderStyle: "solid",
+              borderWidth: "clamp(48px, 5.2vw, 72px)",
+              borderColor: "transparent",
+              borderImageSource: "url('/assets/profile_frame.webp')",
+              borderImageSlice: 190,
+              borderImageRepeat: "stretch",
+              opacity: 0.88,
+              filter: "brightness(1.12)",
+            }}
+          />
+        </div>
+
+        {/* Main Responsive Content */}
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-[1320px] flex-col items-center justify-between px-5 pt-[clamp(40px,6.2dvh,60px)] pb-[max(106px,calc(env(safe-area-inset-bottom,0px)+98px))] lg:grid lg:grid-cols-[minmax(380px,46%)_1fr] lg:items-center lg:gap-10 lg:px-[6%] lg:py-10">
+          {/* Left / Top: Bismillah Calligraphy + Invitation Text Card */}
+          <div className="flex w-full max-w-[400px] flex-col items-center lg:max-w-[540px]">
+            <div ref={bismillahRef} className="w-[70%] max-w-[270px] lg:w-[82%] lg:max-w-[390px]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/assets/opening/bismillah.webp"
+                alt="Bismillahirrahmanirrahim"
+                draggable={false}
+                className="block w-full object-contain"
+                style={{
+                  filter: "drop-shadow(0 2px 16px rgba(244,200,108,0.34))",
+                }}
+              />
+            </div>
+
+            <div
+              ref={kataRef}
+              className="mt-1 sm:mt-2 lg:mt-4 w-full max-w-[340px] lg:max-w-[500px]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/assets/opening/kata2.webp"
+                alt="Dengan memohon rahmat dan ridho Allah SWT, tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri dan memberikan doa restu pada acara pernikahan kami:"
+                draggable={false}
+                className="block w-full object-contain"
+                style={{
+                  filter: "drop-shadow(0 16px 34px rgba(0,0,0,0.58))",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Right / Bottom: Celestial Orbital Backdrop + 4-Photo Layered Collage */}
+          <div className="relative flex w-full flex-1 items-center justify-center lg:h-full lg:flex-none">
+            <div
+              ref={collageRef}
+              className="relative aspect-[390/455] w-full max-w-[min(86vw,346px,45dvh)] lg:max-w-[min(46vw,540px,78dvh)]"
+              style={{ perspective: "1000px" }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                ref={orbitalRef}
+                src="/assets/opening/orbital.webp"
+                alt=""
+                aria-hidden
+                draggable={false}
+                className="opening-orbital pointer-events-none absolute left-1/2 top-[48%] z-0 w-[118%] max-w-none -translate-x-1/2 -translate-y-1/2 select-none object-contain"
+                style={{
+                  filter: "drop-shadow(0 0 18px rgba(242,198,108,0.28))",
+                }}
+              />
+
+              {slots.map((photo, idx) => (
+                <FramedSlot
+                  key={photo.slotKey}
+                  photo={photo}
+                  setRef={(el) => {
+                    slotRefs.current[idx] = el;
+                  }}
+                  setShadowRef={(el) => {
+                    shadowRefs.current[idx] = el;
+                  }}
+                  onClick={photo.slotKey === "slot4" ? onClickGroomFrame : undefined}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Subtle scroll/swipe prompt */}
+        <button
+          ref={hintRef}
+          type="button"
+          onClick={onScrollNext}
+          aria-label="Geser untuk melihat mempelai"
+          className="pointer-events-auto absolute bottom-[max(80px,calc(env(safe-area-inset-bottom,0px)+74px))] sm:bottom-[max(14px,env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 whitespace-nowrap font-serif-text italic text-[12px] sm:text-[13px] tracking-[0.03em] text-[#ecd296]/86 transition hover:text-[#fff2c8] cursor-pointer"
+          style={{
+            opacity: 0,
+            textShadow: "0 2px 10px rgba(0,0,0,0.96)",
+          }}
+        >
+          <span>Geser untuk melihat mempelai</span>
+          <span className="animate-bounce text-[12px]">↓</span>
+        </button>
+      </div>
+
+      {/* Fixed floating morph clone bridging slot4 -> 3D Crystal 01 seamlessly */}
+      {morphClone && (
+        <div
+          ref={morphRef}
+          aria-hidden
+          className="pointer-events-none fixed z-[45] will-change-transform"
+          style={{
+            left: morphClone.left,
+            top: morphClone.top,
+            width: morphClone.width,
+            height: morphClone.height,
+            isolation: "isolate",
+            filter: "drop-shadow(0 0 38px rgba(244,200,110,0.52)) drop-shadow(0 28px 60px rgba(0,0,0,0.72))",
+          }}
+        >
+          <div
+            className="absolute inset-0 overflow-hidden bg-[#1a0f08]"
+            style={{
+              zIndex: 1,
+              WebkitMaskImage: "url('/assets/opening/mask_crystal.webp')",
+              maskImage: "url('/assets/opening/mask_crystal.webp')",
+              WebkitMaskSize: "100% 100%",
+              maskSize: "100% 100%",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={morphClone.imageUrl}
+              alt=""
+              className={`h-full w-full object-cover ${OBJECT_POS_CLASS[morphClone.objectPosition]}`}
+            />
+            <div
+              ref={morphSheenRef}
+              className="pointer-events-none absolute inset-[-20%]"
+              style={{
+                background:
+                  "linear-gradient(110deg, transparent 35%, rgba(255,244,206,0.55) 50%, transparent 65%)",
+                transform: "skewX(-18deg)",
+              }}
+            />
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/opening/frame_crystal.webp"
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            style={{ zIndex: 10 }}
+          />
+        </div>
+      )}
 
       <style jsx>{`
         .opening-rays {
@@ -707,6 +1055,8 @@ export default function OpeningSlide({ visible, photos, onScrollNext }: Props) {
           }
         }
       `}</style>
-    </div>
+    </>
   );
-}
+});
+
+export default OpeningSlide;

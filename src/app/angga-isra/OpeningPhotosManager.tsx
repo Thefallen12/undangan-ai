@@ -4,7 +4,11 @@ import { useRef, useState } from "react";
 import type { OpeningPhotoConfig } from "@/data/wedding";
 import { resetOpeningPhoto, saveOpeningPhoto } from "./actions";
 
-const CRYSTAL_CLIP = "polygon(50% 1.5%, 99% 21%, 99% 79%, 50% 98.5%, 1% 79%, 1% 21%)";
+const MASK_IMG: Record<OpeningPhotoConfig["shape"], string> = {
+  arch: "/assets/opening/mask_arch.webp",
+  crystal: "/assets/opening/mask_crystal.webp",
+  rect: "/assets/opening/mask_rect.webp",
+};
 
 const POS_CLASS: Record<OpeningPhotoConfig["objectPosition"], string> = {
   top: "object-top",
@@ -136,29 +140,7 @@ function SlotCard({
         ? "/assets/opening/frame_crystal.webp"
         : "/assets/opening/frame_rect.webp";
 
-  const previewWindowStyle: React.CSSProperties =
-    initial.shape === "arch"
-      ? {
-          top: "11.2%",
-          bottom: "4.3%",
-          left: "7.2%",
-          right: "7.2%",
-          borderRadius: "50% 50% 0 0 / 40% 40% 0 0",
-        }
-      : initial.shape === "crystal"
-        ? {
-            top: "6%",
-            bottom: "6%",
-            left: "8.2%",
-            right: "8.2%",
-            clipPath: CRYSTAL_CLIP,
-          }
-        : {
-            top: "6.4%",
-            bottom: "6.4%",
-            left: "8.2%",
-            right: "8.4%",
-          };
+  const maskUrl = MASK_IMG[initial.shape];
 
   return (
     <div className="flex flex-col rounded-2xl border border-[#d8b068]/26 bg-[#180e07]/75 p-4 shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
@@ -195,7 +177,17 @@ function SlotCard({
                   : "900 / 1185",
           }}
         >
-          <div className="absolute overflow-hidden bg-[#1a0f08]" style={previewWindowStyle}>
+          <div
+            className="absolute inset-0 overflow-hidden bg-[#1a0f08]"
+            style={{
+              WebkitMaskImage: `url('${maskUrl}')`,
+              maskImage: `url('${maskUrl}')`,
+              WebkitMaskSize: "100% 100%",
+              maskSize: "100% 100%",
+              WebkitMaskRepeat: "no-repeat",
+              maskRepeat: "no-repeat",
+            }}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imageUrl}
@@ -208,7 +200,7 @@ function SlotCard({
             src={frameImg}
             alt=""
             aria-hidden
-            className="pointer-events-none relative z-10 h-full w-full object-contain"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full object-contain"
           />
         </div>
       </div>

@@ -8,11 +8,11 @@ import { getLayout } from "@/components/hero/layout";
 import { loadAssets, type Assets } from "@/components/hero/assets";
 import Overlay, { type OverlayHandle } from "@/components/hero/Overlay";
 import { ambientMusic } from "@/lib/audio";
-import type { EventDetail, GalleryPhoto, GiftAccount, OpeningPhotoConfig, PersonProfile, WishEntry } from "@/data/wedding";
+import { WEDDING, type EventDetail, type GalleryPhoto, type GiftAccount, type OpeningPhotoConfig, type PersonProfile, type WishEntry } from "@/data/wedding";
 import { expState, type SectionId } from "./state";
 import CinematicLoader from "./CinematicLoader";
 import PersistentChrome from "./PersistentChrome";
-import OpeningSlide from "./overlays/OpeningSlide";
+import OpeningSlide, { type OpeningSlideHandle } from "./overlays/OpeningSlide";
 import CrystalHUD from "./overlays/CrystalHUD";
 import GatewayHUD from "./overlays/GatewayHUD";
 import CarouselHUD, { type SlideAction } from "./overlays/CarouselHUD";
@@ -92,11 +92,14 @@ export default function WeddingExperience({
   const [tunnel, setTunnel] = useState({ active: false, sequence: 0 });
 
   const heroOverlay = useRef<OverlayHandle>(null);
+  const openingRef = useRef<OpeningSlideHandle>(null);
   const heroRevealed = useRef(false);
   const lastStepAt = useRef(0);
   const touchStartY = useRef<number | null>(null);
   const tunnelTimeout = useRef<number | null>(null);
   const sectionTimeout = useRef<number | null>(null);
+  const transitionLock = useRef(false);
+  const [pulseGroomProfile, setPulseGroomProfile] = useState(false);
 
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -224,9 +227,46 @@ export default function WeddingExperience({
 
   // Discrete section transition (one deliberate scroll gesture = one step!)
   const goToSection = useCallback((next: SectionId, fromOpenButton = false) => {
-    if (tunnelTimeout.current !== null) return;
+    if (tunnelTimeout.current !== null || transitionLock.current) return;
     const clamped = clamp(next, 0, 5) as SectionId;
     const prev = expState.targetSection;
+
+    // Continuous tunnel-entry transition: Opening Slide (1) -> Groom slot4 (201) -> directly to Section 201 (NO profile modal, NO pause!)
+    if (prev === 1 && clamped === 2) {
+      transitionLock.current = true;
+      lastStepAt.current = performance.now();
+      if (ambientMusic.isPlaying()) ambientMusic.playTransition(1.15);
+      expState.targetSection = 2;
+
+      openingRef.current?.playToGroom({
+        onMorphPeak: () => {
+          setSection(2);
+        },
+        onComplete: () => {
+          transitionLock.current = false;
+          setPulseGroomProfile(true);
+          window.setTimeout(() => setPulseGroomProfile(false), 3000);
+        },
+      });
+      return;
+    }
+
+    // Smooth reversible return: Crystal 01 (2) -> Opening Slide (1)
+    if (prev === 2 && clamped === 1) {
+      transitionLock.current = true;
+      lastStepAt.current = performance.now();
+      if (ambientMusic.isPlaying()) ambientMusic.playTransition(0.9);
+      expState.targetSection = 1;
+      setSection(1);
+      window.setTimeout(() => {
+        openingRef.current?.restoreFromGroom();
+      }, 60);
+      window.setTimeout(() => {
+        transitionLock.current = false;
+      }, 780);
+      return;
+    }
+
     expState.targetSection = clamped;
 
     if (clamped > 0) {
@@ -259,7 +299,7 @@ export default function WeddingExperience({
   useEffect(() => {
     const COOLDOWN = 950;
     const step = (dir: 1 | -1) => {
-      if (!loaderDone || expState.modalOpen) return;
+      if (!loaderDone || expState.modalOpen || transitionLock.current) return;
       const now = performance.now();
       if (now - lastStepAt.current < COOLDOWN) return;
       const next = clamp(expState.targetSection + dir, 0, 5) as SectionId;
@@ -450,9 +490,11 @@ export default function WeddingExperience({
 
         {/* Section 1: New Opening Slide — Bismillah & 4-Photo Layered Collage */}
         <OpeningSlide
+          ref={openingRef}
           visible={section === 1}
           photos={openingPhotos}
           onScrollNext={() => goToSection(2)}
+          onClickGroomFrame={() => goToSection(2)}
         />
 
         {/* Sections 2 & 3: Crystal Editorial Leader Lines & Labels */}
@@ -460,6 +502,7 @@ export default function WeddingExperience({
           active={section === 2 ? "groom" : section === 3 ? "bride" : null}
           dateDisplay={invitationDate?.display}
           dateShort={invitationDate?.short}
+          pulseProfile={pulseGroomProfile}
           onOpenProfile={openCrystalProfile}
         />
 

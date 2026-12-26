@@ -7,10 +7,17 @@ type Props = {
   active: "groom" | "bride" | null;
   dateDisplay?: string;
   dateShort?: string;
+  pulseProfile?: boolean;
   onOpenProfile: (person: PersonProfile) => void;
 };
 
-export default function CrystalHUD({ active, dateDisplay, dateShort, onOpenProfile }: Props) {
+export default function CrystalHUD({
+  active,
+  dateDisplay,
+  dateShort,
+  pulseProfile = false,
+  onOpenProfile,
+}: Props) {
   const show = active !== null;
   const person = active === "bride" ? WEDDING.bride : WEDDING.groom;
 
@@ -174,7 +181,9 @@ export default function CrystalHUD({ active, dateDisplay, dateShort, onOpenProfi
             type="button"
             onMouseEnter={() => ambientMusic.playHover()}
             onClick={() => active && onOpenProfile(person)}
-            className={`${show ? "pointer-events-auto" : "pointer-events-none"} group relative flex items-center gap-2.5 border-b border-[#e5c37a]/65 px-1 py-2 font-serif-text italic text-[19px] md:text-[24px] text-[#f5e1b8] transition-all hover:border-[#fff0bd] hover:text-[#fff6dc] cursor-pointer`}
+            className={`${show ? "pointer-events-auto" : "pointer-events-none"} ${
+              pulseProfile && active === "groom" ? "crystal-profile-pulse" : ""
+            } group relative flex items-center gap-2.5 border-b border-[#e5c37a]/65 px-1 py-2 font-serif-text italic text-[19px] md:text-[24px] text-[#f5e1b8] transition-all hover:border-[#fff0bd] hover:text-[#fff6dc] cursor-pointer`}
           >
             <span>Lihat Profil</span>
             <span className="inline-block transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
@@ -186,6 +195,22 @@ export default function CrystalHUD({ active, dateDisplay, dateShort, onOpenProfi
           </div>
         </div>
       </div>
+
+      <style jsx>{`
+        .crystal-profile-pulse {
+          animation: crystalProfileShimmer 1.4s ease-in-out 2;
+        }
+        @keyframes crystalProfileShimmer {
+          0%, 100% {
+            text-shadow: 0 0 0 rgba(255, 224, 146, 0);
+            border-bottom-color: rgba(229, 195, 122, 0.65);
+          }
+          50% {
+            text-shadow: 0 0 18px rgba(255, 228, 152, 0.92), 0 0 32px rgba(235, 186, 92, 0.55);
+            border-bottom-color: rgba(255, 240, 189, 1);
+          }
+        }
+      `}</style>
     </div>
   );
 }
