@@ -13,8 +13,9 @@ out/
 # Generated Prisma client
 /src/generated/prisma
 
-# Raw unoptimized source design files (deployed assets live in /public)
+# Raw unoptimized source design files (deployed assets live in /public/assets)
 _src/
+/public/Sambutan/
 
 # TypeScript & logs
 *.tsbuildinfo

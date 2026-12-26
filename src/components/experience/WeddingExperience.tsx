@@ -8,10 +8,11 @@ import { getLayout } from "@/components/hero/layout";
 import { loadAssets, type Assets } from "@/components/hero/assets";
 import Overlay, { type OverlayHandle } from "@/components/hero/Overlay";
 import { ambientMusic } from "@/lib/audio";
-import type { EventDetail, GalleryPhoto, GiftAccount, PersonProfile, WishEntry } from "@/data/wedding";
+import type { EventDetail, GalleryPhoto, GiftAccount, OpeningPhotoConfig, PersonProfile, WishEntry } from "@/data/wedding";
 import { expState, type SectionId } from "./state";
 import CinematicLoader from "./CinematicLoader";
 import PersistentChrome from "./PersistentChrome";
+import OpeningSlide from "./overlays/OpeningSlide";
 import CrystalHUD from "./overlays/CrystalHUD";
 import GatewayHUD from "./overlays/GatewayHUD";
 import CarouselHUD, { type SlideAction } from "./overlays/CarouselHUD";
@@ -46,6 +47,7 @@ function useViewport() {
 // Smooth radial atmospheric background per section inside the 95vw x 95vh rounded frame
 const SECTION_BG = [
   "radial-gradient(ellipse at 72% 18%, rgba(88,46,24,0.0) 0%, rgba(20,6,5,0.0) 100%)",
+  "radial-gradient(ellipse at 50% 18%, rgba(112,76,34,0.42) 0%, rgba(36,22,10,0.92) 55%, rgba(16,9,4,0.98) 100%)",
   "radial-gradient(ellipse at 68% 24%, rgba(168,116,52,0.52) 0%, rgba(82,48,20,0.68) 46%, rgba(22,12,6,0.92) 100%)",
   "radial-gradient(ellipse at 70% 24%, rgba(138,126,88,0.50) 0%, rgba(76,62,48,0.68) 48%, rgba(22,16,12,0.92) 100%)",
   "radial-gradient(ellipse at 50% 48%, rgba(118,78,36,0.44) 0%, rgba(44,26,12,0.80) 55%, rgba(12,7,4,0.96) 100%)",
@@ -61,6 +63,7 @@ export default function WeddingExperience({
   initialWishes,
   initialGifts,
   initialGallery,
+  openingPhotos,
   dbEvents,
 }: {
   initialGuest?: string | null;
@@ -71,6 +74,7 @@ export default function WeddingExperience({
   initialWishes?: WishEntry[];
   initialGifts?: GiftAccount[];
   initialGallery?: GalleryPhoto[];
+  openingPhotos?: OpeningPhotoConfig[];
   dbEvents?: EventDetail[];
 } = {}) {
   const vp = useViewport();
@@ -221,7 +225,7 @@ export default function WeddingExperience({
   // Discrete section transition (one deliberate scroll gesture = one step!)
   const goToSection = useCallback((next: SectionId, fromOpenButton = false) => {
     if (tunnelTimeout.current !== null) return;
-    const clamped = clamp(next, 0, 4) as SectionId;
+    const clamped = clamp(next, 0, 5) as SectionId;
     const prev = expState.targetSection;
     expState.targetSection = clamped;
 
@@ -238,7 +242,7 @@ export default function WeddingExperience({
     }
 
     if (clamped !== prev && ambientMusic.isPlaying()) {
-      const enteringGateway = clamped === 3 || prev === 3;
+      const enteringGateway = clamped === 4 || prev === 4;
       ambientMusic.playTransition(enteringGateway ? 1.25 : 0.85);
     }
 
@@ -258,7 +262,7 @@ export default function WeddingExperience({
       if (!loaderDone || expState.modalOpen) return;
       const now = performance.now();
       if (now - lastStepAt.current < COOLDOWN) return;
-      const next = clamp(expState.targetSection + dir, 0, 4) as SectionId;
+      const next = clamp(expState.targetSection + dir, 0, 5) as SectionId;
       if (next === expState.targetSection) return;
       lastStepAt.current = now;
       goToSection(next);
@@ -379,25 +383,25 @@ export default function WeddingExperience({
         />
 
         {/* Subtle Igloo-style atmospheric depth watermark typography floating far behind the 3D scene */}
-        {section > 0 && (
+        {section > 1 && (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden select-none transition-opacity duration-1000"
-            style={{ opacity: section === 3 ? 0.045 : 0.075 }}
+            style={{ opacity: section === 4 ? 0.045 : 0.075 }}
           >
             <div
               className="whitespace-nowrap font-serif-display font-bold uppercase tracking-[0.22em] text-[#f0d8a2]"
               style={{
                 fontSize: "clamp(72px, 14vw, 220px)",
                 filter: "blur(5px)",
-                transform: section === 2 ? "translateY(-10%)" : section === 4 ? "translateY(-16%)" : "translateY(-6%)",
+                transform: section === 3 ? "translateY(-10%)" : section === 5 ? "translateY(-16%)" : "translateY(-6%)",
               }}
             >
-              {section === 1
+              {section === 2
                 ? "ANGGA"
-                : section === 2
+                : section === 3
                   ? "ISRA"
-                  : section === 3
+                  : section === 4
                     ? "30 · 01 · 2027"
                     : carouselIdx === 0
                       ? "AKAD & RESEPSI"
@@ -444,24 +448,31 @@ export default function WeddingExperience({
           </div>
         )}
 
-        {/* Sections 1 & 2: Crystal Editorial Leader Lines & Labels */}
+        {/* Section 1: New Opening Slide — Bismillah & 4-Photo Layered Collage */}
+        <OpeningSlide
+          visible={section === 1}
+          photos={openingPhotos}
+          onScrollNext={() => goToSection(2)}
+        />
+
+        {/* Sections 2 & 3: Crystal Editorial Leader Lines & Labels */}
         <CrystalHUD
-          active={section === 1 ? "groom" : section === 2 ? "bride" : null}
+          active={section === 2 ? "groom" : section === 3 ? "bride" : null}
           dateDisplay={invitationDate?.display}
           dateShort={invitationDate?.short}
           onOpenProfile={openCrystalProfile}
         />
 
-        {/* Section 3: Sacred Gateway Verse & Live Countdown */}
+        {/* Section 4: Sacred Gateway Verse & Live Countdown */}
         <GatewayHUD
-          visible={section === 3}
+          visible={section === 4}
           targetDateIso={invitationTargetIso}
-          onScrollNext={() => goToSection(4)}
+          onScrollNext={() => goToSection(5)}
         />
 
-        {/* Section 4: Interactive 3D Particle Carousel Controls */}
+        {/* Section 5: Interactive 3D Particle Carousel Controls */}
         <CarouselHUD
-          visible={section === 4}
+          visible={section === 5}
           index={carouselIdx}
           invitationCode={invitationCode}
           invitationDate={invitationDate}

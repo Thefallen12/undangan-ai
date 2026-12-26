@@ -2,7 +2,7 @@ import WeddingExperience from "@/components/experience/WeddingExperience";
 import { prisma } from "@/lib/prisma";
 import { isAdminSessionValid } from "@/lib/admin-auth";
 import { redirect } from "next/navigation";
-import type { EventDetail, GalleryPhoto, GiftAccount, WishEntry } from "@/data/wedding";
+import type { EventDetail, GalleryPhoto, GiftAccount, OpeningPhotoConfig, WishEntry } from "@/data/wedding";
 import { WEDDING } from "@/data/wedding";
 
 function formatWishDate(date: Date): string {
@@ -131,7 +131,7 @@ export default async function Page({
   let guestName: string | null = null;
   let guestLocation: string | null = null;
 
-  const [dbWishes, dbGifts, dbEvents, dbPhotos] = await Promise.all([
+  const [dbWishes, dbGifts, dbEvents, dbPhotos, dbOpeningRows] = await Promise.all([
     prisma.wish.findMany({
       where: { sender },
       orderBy: { createdAt: "desc" },
@@ -148,6 +148,9 @@ export default async function Page({
     prisma.galleryPhoto.findMany({
       where: { sender, active: true },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    }),
+    prisma.weddingSetting.findMany({
+      where: { sender, section: "opening_slide" },
     }),
   ]);
 
@@ -213,6 +216,28 @@ export default async function Page({
         }))
       : WEDDING.gallery;
 
+  const openingOverrideMap = new Map<string, { imageUrl?: string; objectPosition?: string }>();
+  for (const row of dbOpeningRows) {
+    try {
+      const parsed = JSON.parse(row.value) as { imageUrl?: string; objectPosition?: string };
+      if (parsed && typeof parsed === "object") openingOverrideMap.set(row.key, parsed);
+    } catch {
+      /* ignore malformed entry */
+    }
+  }
+  const openingPhotos: OpeningPhotoConfig[] = WEDDING.openingPhotos.map((def) => {
+    const ov = openingOverrideMap.get(def.slotKey);
+    const pos =
+      ov?.objectPosition === "top" || ov?.objectPosition === "center" || ov?.objectPosition === "bottom"
+        ? ov.objectPosition
+        : def.objectPosition;
+    return {
+      ...def,
+      imageUrl: ov?.imageUrl && ov.imageUrl.trim() ? ov.imageUrl.trim() : def.imageUrl,
+      objectPosition: pos,
+    };
+  });
+
   const customEvents: EventDetail[] = dbEvents.map((e, i) => {
     const startTime = e.startAt.toLocaleTimeString("id-ID", {
       hour: "2-digit",
@@ -261,6 +286,7 @@ export default async function Page({
         initialWishes={initialWishes}
         initialGifts={initialGifts}
         initialGallery={initialGallery}
+        openingPhotos={openingPhotos}
         dbEvents={customEvents}
       />
     </main>

@@ -499,6 +499,45 @@ class MuseumAudioEngine {
     src.start(t, Math.random() * 1.4, 0.5);
   }
 
+  /** Muted warm tactile placement sound when a framed gallery photo settles on the wall. */
+  public playFramePlace(): void {
+    if (!this.ctx || !this.sfxGain || this.muted || this.tabHidden) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(132, t);
+    osc.frequency.exponentialRampToValueAtTime(58, t + 0.14);
+    const thud = this.ctx.createGain();
+    thud.gain.setValueAtTime(0.0001, t);
+    thud.gain.linearRampToValueAtTime(0.075, t + 0.014);
+    thud.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 260;
+    osc.connect(lp);
+    lp.connect(thud);
+    thud.connect(this.sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.2);
+
+    if (this.noiseBuffer) {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const nf = this.ctx.createBiquadFilter();
+      nf.type = "bandpass";
+      nf.frequency.value = 900;
+      nf.Q.value = 1.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.linearRampToValueAtTime(0.022, t + 0.012);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      n.connect(nf);
+      nf.connect(ng);
+      ng.connect(this.sfxGain);
+      n.start(t, Math.random() * 1.2, 0.14);
+    }
+  }
+
   public dispose(): void {
     if (this.timer !== null) {
       window.clearInterval(this.timer);

@@ -17,12 +17,18 @@ import {
 import WhatsAppGuestLink from "../WhatsAppGuestLink";
 import GuestLinkManager from "../GuestLinkManager";
 import GalleryUploadForm from "../GalleryUploadForm";
+import OpeningPhotosManager from "../OpeningPhotosManager";
+import { WEDDING, type OpeningPhotoConfig } from "@/data/wedding";
 import { getAdminUsername } from "@/lib/admin-auth";
 
 const META: Record<string, { title: string; subtitle: string }> = {
   tamu: {
     title: "Daftar Tamu",
     subtitle: "Kelola tamu undangan, token link unik 12 karakter, dan kirim WhatsApp langsung.",
+  },
+  pembuka: {
+    title: "Foto Slide Pembuka (Kolase)",
+    subtitle: "Ganti 4 foto berbingkai (lengkung, kristal, persegi) yang muncul tepat setelah tombol BUKA UNDANGAN.",
   },
   acara: {
     title: "Jadwal Acara",
@@ -192,6 +198,46 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
           </div>
         </SectionCard>
       </div>
+    );
+  }
+
+  if (section === "pembuka") {
+    const rows = await prisma.weddingSetting.findMany({
+      where: { sender, section: "opening_slide" },
+    });
+    const ovMap = new Map<string, { imageUrl?: string; objectPosition?: string }>();
+    for (const r of rows) {
+      try {
+        const parsed = JSON.parse(r.value) as { imageUrl?: string; objectPosition?: string };
+        if (parsed && typeof parsed === "object") ovMap.set(r.key, parsed);
+      } catch {
+        /* ignore malformed row */
+      }
+    }
+    const slots: OpeningPhotoConfig[] = WEDDING.openingPhotos.map((def) => {
+      const ov = ovMap.get(def.slotKey);
+      const pos =
+        ov?.objectPosition === "top" || ov?.objectPosition === "center" || ov?.objectPosition === "bottom"
+          ? ov.objectPosition
+          : def.objectPosition;
+      return {
+        ...def,
+        imageUrl: ov?.imageUrl && ov.imageUrl.trim() ? ov.imageUrl.trim() : def.imageUrl,
+        objectPosition: pos,
+      };
+    });
+    return (
+      <SectionCard
+        title={meta.title}
+        subtitle={meta.subtitle}
+        badge={`${ovMap.size}/4 Kustom · ${ownerBadge}`}
+      >
+        <OpeningPhotosManager
+          slots={slots}
+          customKeys={Array.from(ovMap.keys())}
+          defaults={WEDDING.openingPhotos}
+        />
+      </SectionCard>
     );
   }
 

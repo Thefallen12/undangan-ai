@@ -62,6 +62,15 @@ export type GalleryPhoto = {
   aspect: "portrait" | "landscape" | "square";
 };
 
+export type OpeningPhotoSlotKey = "slot1" | "slot2" | "slot3" | "slot4";
+export type OpeningPhotoConfig = {
+  slotKey: OpeningPhotoSlotKey;
+  label: string;
+  shape: "arch" | "crystal" | "rect";
+  imageUrl: string;
+  objectPosition: "top" | "center" | "bottom";
+};
+
 export type WishEntry = {
   id: string;
   name: string;
@@ -79,6 +88,36 @@ export const WEDDING = {
   targetDateIso: "2027-01-30T10:00:00+07:00",
   coupleShort: "Angga & Isra",
   heroTagline: ["Meniti langkah bersama", "dalam ikatan suci pernikahan."],
+  openingPhotos: [
+    {
+      slotKey: "slot1",
+      label: "Foto 1 — Bingkai Lengkung (Utama Atas)",
+      shape: "arch",
+      imageUrl: "/assets/galeri/galeri-01.webp",
+      objectPosition: "top",
+    },
+    {
+      slotKey: "slot2",
+      label: "Foto 2 — Bingkai Kristal (Tengah Kiri)",
+      shape: "crystal",
+      imageUrl: "/assets/galeri/galeri-06.webp",
+      objectPosition: "center",
+    },
+    {
+      slotKey: "slot3",
+      label: "Foto 3 — Bingkai Persegi (Bawah Kanan)",
+      shape: "rect",
+      imageUrl: "/assets/galeri/galeri-04.webp",
+      objectPosition: "top",
+    },
+    {
+      slotKey: "slot4",
+      label: "Foto 4 — Bingkai Kristal (Bawah Kiri)",
+      shape: "crystal",
+      imageUrl: "/assets/galeri/galeri-05.webp",
+      objectPosition: "top",
+    },
+  ] satisfies OpeningPhotoConfig[],
   greeting: {
     heading: "Assalamu’alaikum Warahmatullahi Wabarakatuh",
     body: "Dengan memohon rahmat dan ridho Allah SWT, tanpa mengurangi rasa hormat, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri dan memberikan doa restu pada acara pernikahan kami:",

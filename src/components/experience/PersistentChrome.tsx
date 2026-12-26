@@ -3,7 +3,7 @@
 import type { SectionId } from "./state";
 import { ambientMusic } from "@/lib/audio";
 
-const SECTION_LABELS = ["Sampul", "Mempelai Pria", "Mempelai Wanita", "Gerbang", "Acara"];
+const SECTION_LABELS = ["Sampul", "Pembuka", "Mempelai Pria", "Mempelai Wanita", "Gerbang", "Acara"];
 
 type Props = {
   section: SectionId;

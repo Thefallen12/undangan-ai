@@ -297,6 +297,49 @@ export async function deleteSetting(formData: FormData) {
   revalidatePath("/");
 }
 
+export async function saveOpeningPhoto(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  const slotKey = String(formData.get("slotKey") ?? "").trim();
+  if (!["slot1", "slot2", "slot3", "slot4"].includes(slotKey)) return;
+  const imageUrl = String(formData.get("imageUrl") ?? "").trim();
+  if (!imageUrl) return;
+  const valid =
+    imageUrl.startsWith("/") ||
+    imageUrl.startsWith("https://") ||
+    imageUrl.startsWith("http://") ||
+    /^data:image\/(webp|jpeg|jpg|png);base64,/i.test(imageUrl);
+  if (!valid || imageUrl.length > 2_500_000) return;
+
+  const rawPos = String(formData.get("objectPosition") ?? "top");
+  const objectPosition = ["top", "center", "bottom"].includes(rawPos) ? rawPos : "top";
+  const value = JSON.stringify({ imageUrl, objectPosition });
+
+  await prisma.weddingSetting.upsert({
+    where: { sender_section_key: { sender, section: "opening_slide", key: slotKey } },
+    update: { value },
+    create: { sender, section: "opening_slide", key: slotKey, value },
+  });
+  revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/pembuka");
+  revalidatePath("/");
+}
+
+export async function resetOpeningPhoto(formData: FormData) {
+  await requireAdmin();
+  const sender = await getAdminUsername();
+  if (!sender) return;
+  const slotKey = String(formData.get("slotKey") ?? "").trim();
+  if (!["slot1", "slot2", "slot3", "slot4"].includes(slotKey)) return;
+  await prisma.weddingSetting.deleteMany({
+    where: { sender, section: "opening_slide", key: slotKey },
+  });
+  revalidatePath("/angga-isra");
+  revalidatePath("/angga-isra/pembuka");
+  revalidatePath("/");
+}
+
 export async function logout() {
   await clearAdminSession();
   redirect("/login");

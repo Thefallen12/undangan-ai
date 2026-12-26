@@ -929,7 +929,7 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
     const dom = gl.domElement;
     const onClick = (e: PointerEvent) => {
       if (expState.modalOpen) return;
-      const p = expState.progress;
+      const p = expState.progress - 1;
       if (p < 0.65 || p > 2.35) return;
       const rect = dom.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
@@ -979,13 +979,17 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
     }
 
     // Smooth heavily-damped continuous section progress (igloo.inc inertia)
-    const p = spring(s.prog, expState.targetSection, 2.35, dt);
-    expState.progress = p;
+    const rawP = spring(s.prog, expState.targetSection, 2.35, dt);
+    expState.progress = rawP;
     expState.progressVel = s.prog.v;
-    expState.frameOpen = smooth01(p / 0.85);
+    expState.frameOpen = smooth01(rawP / 0.85);
+
+    // Hero lives at rawP = 0; OpeningSlide (DOM) lives at rawP = 1;
+    // Crystals (2/3), Gateway (4) & Carousel (5) map cleanly to shifted p = rawP - 1 (1..4)
+    const p = Math.max(0, rawP - 1);
 
     // Weights for each chapter
-    const wHero = band(p, 0, 0.95);
+    const wHero = band(rawP, 0, 0.95);
     const wGroom = band(p, 1, 0.85);
     const wBride = band(p, 2, 0.85);
     const wGate = band(p, 3, 0.92);
@@ -1005,12 +1009,12 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
 
     // Camera choreography across the 5 sections
     const zoomE = 1 - Math.pow(1 - anim.zoom, 3);
-    const pushHero = clamp(p, 0, 1);
+    const pushHero = clamp(rawP, 0, 1);
     const gZoom = expState.groomZoom;
     const bZoom = expState.brideZoom;
 
     let camZ = L.d;
-    if (p <= 1.0) {
+    if (rawP <= 1.0) {
       camZ = L.d * (1 - 0.2 * (1 - zoomE)) * (1 - 0.56 * pushHero) + 0.0;
     } else if (p <= 2.5) {
       camZ = L.d * 0.44 + (L.d * 0.1) * Math.sin(p * Math.PI);
@@ -1233,7 +1237,7 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
     for (const dp of [dust.back, dust.front]) {
       const m = dp.material as THREE.ShaderMaterial;
       m.uniforms.uTime.value = t;
-      m.uniforms.uPush.value = p < 1.0 ? pushHero * 0.55 : wGate * 0.7;
+      m.uniforms.uPush.value = rawP < 1.0 ? pushHero * 0.55 : wGate * 0.7;
       m.uniforms.uScale.value = pxScale;
       m.uniforms.uIntro.value = clamp(anim.particles * 1.4, 0, 1);
     }
