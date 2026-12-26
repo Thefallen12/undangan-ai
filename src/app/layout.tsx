@@ -14,7 +14,7 @@ const script = Pinyon_Script({ subsets: ["latin"], variable: "--font-script", we
 
 const rawSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://angga-isra.online").trim();
 const siteUrl = (/^https?:\/\//i.test(rawSiteUrl) ? rawSiteUrl : `https://${rawSiteUrl}`).replace(/\/$/, "");
-const ogImageUrl = `${siteUrl}/assets/og-couple.jpg`;
+const ogImageUrl = `${siteUrl}/assets/og-couple.jpg?v=2`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -30,8 +30,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: ogImageUrl,
-        width: 1200,
-        height: 630,
+        width: 800,
+        height: 800,
         type: "image/jpeg",
         alt: "Angga Okta Pratama & Isra Raini",
       },

@@ -52,7 +52,7 @@ export async function generateMetadata({
     (sender === "202" ? "Sabtu, 23 Januari 2027" : "Sabtu, 30 Januari 2027");
   const description = `${eventLabel} ${title} pada hari ${dateDisplay}`;
   const siteUrl = getSiteUrl();
-  const ogImageUrl = `${siteUrl}/assets/og-couple.jpg`;
+  const ogImageUrl = `${siteUrl}/assets/og-couple.jpg?v=2`;
   const canonicalUrl = to ? `${siteUrl}/?to=${encodeURIComponent(to)}` : siteUrl;
 
   return {
@@ -68,8 +68,8 @@ export async function generateMetadata({
       images: [
         {
           url: ogImageUrl,
-          width: 1200,
-          height: 630,
+          width: 800,
+          height: 800,
           type: "image/jpeg",
           alt: title,
         },
