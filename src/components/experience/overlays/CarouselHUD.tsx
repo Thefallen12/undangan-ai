@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
 import { WEDDING, type EventDetail } from "@/data/wedding";
 import { ambientMusic } from "@/lib/audio";
 import { expState } from "../state";
@@ -69,7 +70,19 @@ export default function CarouselHUD({
   onReturnTop,
 }: Props) {
   const dragRef = useRef<{ x: number; lastX: number; moved: boolean } | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const numRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const dividerRef = useRef<HTMLDivElement>(null);
+  const subRef = useRef<HTMLParagraphElement>(null);
+  const addrRef = useRef<HTMLParagraphElement>(null);
+  const leftArrowRef = useRef<HTMLButtonElement>(null);
+  const rightArrowRef = useRef<HTMLButtonElement>(null);
+  const actionsWrapRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLParagraphElement>(null);
+  const returnRef = useRef<HTMLButtonElement>(null);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const wasVisibleRef = useRef(false);
 
   // Order events per sender:
   // 201 (default / Angga): Slide 01 = Ngunduh Mantu / Resepsi (Burni Bius), Slide 02 = Akad & Resepsi (Lhokseumawe)
@@ -111,22 +124,148 @@ export default function CarouselHUD({
     };
   })();
 
+  // Regal staggered one-by-one GSAP reveal on section entry AND when switching across chapters 01 / 02 / 03
   useEffect(() => {
+    tlRef.current?.kill();
+
     if (!visible) {
-      setRevealed(false);
+      wasVisibleRef.current = false;
+      const targets = [
+        tabsRef.current,
+        numRef.current,
+        titleRef.current,
+        dividerRef.current,
+        subRef.current,
+        addrRef.current,
+        leftArrowRef.current,
+        rightArrowRef.current,
+        footRef.current,
+        returnRef.current,
+      ].filter(Boolean);
+      gsap.set(targets, { opacity: 0 });
+      const btns = actionsWrapRef.current?.querySelectorAll("button");
+      if (btns?.length) gsap.set(btns, { opacity: 0 });
       return;
     }
 
-    setRevealed(false);
-    let secondFrame = 0;
-    const firstFrame = window.requestAnimationFrame(() => {
-      secondFrame = window.requestAnimationFrame(() => setRevealed(true));
-    });
+    const firstEntry = !wasVisibleRef.current;
+    wasVisibleRef.current = true;
+    const base = firstEntry ? 0.14 : 0.04;
+    const tl = gsap.timeline();
+    tlRef.current = tl;
+
+    if (firstEntry) {
+      tl.fromTo(
+        tabsRef.current,
+        { opacity: 0, y: -14, filter: "blur(4px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: "power2.out" },
+        base,
+      );
+      tl.fromTo(
+        leftArrowRef.current,
+        { opacity: 0, x: -20 },
+        { opacity: 1, x: 0, duration: 0.95, ease: "power2.out" },
+        base + 0.48,
+      );
+      tl.fromTo(
+        rightArrowRef.current,
+        { opacity: 0, x: 20 },
+        { opacity: 1, x: 0, duration: 0.95, ease: "power2.out" },
+        base + 0.48,
+      );
+    }
+
+    // Chapter number (01 / 03 -> 02 / 03 -> 03 / 03)
+    tl.fromTo(
+      numRef.current,
+      { opacity: 0, y: 10, letterSpacing: "0.46em", filter: "blur(4px)" },
+      {
+        opacity: 1,
+        y: 0,
+        letterSpacing: "0.34em",
+        filter: "blur(0px)",
+        duration: 0.85,
+        ease: "power2.out",
+      },
+      base + (firstEntry ? 0.12 : 0.0),
+    )
+      // Title (silky masked blur-to-sharp upward reveal)
+      .fromTo(
+        titleRef.current,
+        { opacity: 0, y: 26, scale: 0.985, filter: "blur(10px)" },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          filter: "blur(0px)",
+          duration: 1.15,
+          ease: "power2.out",
+        },
+        base + (firstEntry ? 0.24 : 0.08),
+      )
+      // Ornate gold divider unfurls cleanly from center
+      .fromTo(
+        dividerRef.current,
+        { opacity: 0, scaleX: 0.15, transformOrigin: "center" },
+        { opacity: 1, scaleX: 1, duration: 0.95, ease: "power2.inOut" },
+        base + (firstEntry ? 0.48 : 0.24),
+      )
+      // Subtitle + date line
+      .fromTo(
+        subRef.current,
+        { opacity: 0, y: 14, filter: "blur(4px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: "power2.out" },
+        base + (firstEntry ? 0.62 : 0.34),
+      );
+
+    if (addrRef.current) {
+      tl.fromTo(
+        addrRef.current,
+        { opacity: 0, y: 10, filter: "blur(3px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.85, ease: "power2.out" },
+        base + (firstEntry ? 0.78 : 0.46),
+      );
+    }
+
+    // Action buttons arrive sequentially one by one (especially gorgeous on slide 03: Galeri -> RSVP -> Tanda Kasih!)
+    const btns = actionsWrapRef.current?.querySelectorAll("button");
+    if (btns?.length) {
+      tl.fromTo(
+        btns,
+        { opacity: 0, y: 22, scale: 0.95, filter: "blur(5px)" },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          filter: "blur(0px)",
+          duration: 0.92,
+          stagger: 0.15,
+          ease: "power3.out",
+        },
+        base + (firstEntry ? 0.88 : 0.48),
+      );
+    }
+
+    // Footer hint / closing quote
+    tl.fromTo(
+      footRef.current,
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.82, ease: "sine.out" },
+      base + (firstEntry ? 1.18 : 0.68),
+    );
+    if (returnRef.current) {
+      tl.fromTo(
+        returnRef.current,
+        { opacity: 0, y: 8 },
+        { opacity: 1, y: 0, duration: 0.75, ease: "sine.out" },
+        base + (firstEntry ? 1.38 : 0.88),
+      );
+    }
+
     return () => {
-      window.cancelAnimationFrame(firstFrame);
-      window.cancelAnimationFrame(secondFrame);
+      tl.kill();
     };
-  }, [visible]);
+  }, [visible, index]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = { x: e.clientX, lastX: e.clientX, moved: false };
@@ -151,11 +290,10 @@ export default function CarouselHUD({
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-hidden transition-all duration-1000"
+      className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between overflow-hidden transition-opacity duration-700"
       style={{
-        opacity: visible && revealed ? 1 : 0,
+        opacity: visible ? 1 : 0,
         visibility: visible ? "visible" : "hidden",
-        transform: visible && revealed ? "scale(1)" : "scale(0.985)",
       }}
     >
       {/* Unified animated golden filigree stage across ALL 3 chapters (matches sender 201/202 event order) */}
@@ -174,14 +312,8 @@ export default function CarouselHUD({
       )}
 
       {/* Top Chapter Tabs */}
-      <div
-        className="relative z-10 flex flex-col items-center pt-9 sm:pt-8 md:pt-9 px-6 transition-all duration-700 delay-150"
-        style={{
-          opacity: revealed ? 1 : 0,
-          transform: revealed ? "translateY(0)" : "translateY(-14px)",
-        }}
-      >
-        <div className="flex items-center gap-5 md:gap-7">
+      <div className="relative z-10 flex flex-col items-center pt-9 sm:pt-8 md:pt-9 px-6">
+        <div ref={tabsRef} className="flex items-center gap-5 md:gap-7 opacity-0 will-change-transform">
           {CHAPTERS.map((ch, i) => (
             <button
               key={ch.num}
@@ -203,25 +335,35 @@ export default function CarouselHUD({
         </div>
 
         <div className="mt-3 text-center">
-          <div className="font-serif-display text-[11px] tracking-[0.34em] text-[#ebd090]/88 uppercase">
+          <div
+            ref={numRef}
+            className="font-serif-display text-[11px] tracking-[0.34em] text-[#ebd090]/88 uppercase opacity-0 will-change-transform"
+          >
             {cur.num}
           </div>
-          <h2
-            className="mt-1 font-serif-display text-[24px] sm:text-[32px] md:text-[38px] font-semibold tracking-[0.09em] gold-text leading-tight"
-            style={{ filter: "drop-shadow(0 2px 12px rgba(10,5,2,0.85))" }}
-          >
-            {cur.title}
-          </h2>
-          <AkadDivider />
+          <div className="overflow-hidden py-0.5">
+            <h2
+              ref={titleRef}
+              className="mt-1 font-serif-display text-[24px] sm:text-[32px] md:text-[38px] font-semibold tracking-[0.09em] gold-text leading-tight opacity-0 will-change-transform"
+              style={{ filter: "drop-shadow(0 2px 12px rgba(10,5,2,0.85))" }}
+            >
+              {cur.title}
+            </h2>
+          </div>
+          <div ref={dividerRef} className="opacity-0 will-change-transform">
+            <AkadDivider />
+          </div>
           <p
-            className="mt-1 font-serif-text italic text-[14.5px] sm:text-[18px] text-[#f0ddb6]/92"
+            ref={subRef}
+            className="mt-1 font-serif-text italic text-[14.5px] sm:text-[18px] text-[#f0ddb6]/92 opacity-0 will-change-transform"
             style={{ textShadow: "0 2px 10px rgba(8,4,2,0.9)" }}
           >
             {cur.subtitle} &middot; {cur.date}
           </p>
           {cur.address && (
             <p
-              className="mt-0.5 font-serif-text text-[12px] sm:text-[14px] text-[#e8d1a0]/82"
+              ref={addrRef}
+              className="mt-0.5 font-serif-text text-[12px] sm:text-[14px] text-[#e8d1a0]/82 opacity-0 will-change-transform"
               style={{ textShadow: "0 2px 10px rgba(8,4,2,0.92)" }}
             >
               {cur.address}
@@ -232,21 +374,23 @@ export default function CarouselHUD({
 
       {/* Floating hairline bracket markers flanking the sculpture */}
       <button
+        ref={leftArrowRef}
         type="button"
         onMouseEnter={() => ambientMusic.playHover()}
         onClick={() => onSelect((index + 2) % 3)}
         aria-label="Bab sebelumnya"
-        className={`${visible ? "pointer-events-auto" : "pointer-events-none"} group absolute left-4 sm:left-8 md:left-[15%] top-[52%] sm:top-1/2 -translate-y-1/2 z-20 flex items-center gap-2 text-[#efd392]/85 transition hover:text-[#fff3cc] cursor-pointer`}
+        className={`${visible ? "pointer-events-auto" : "pointer-events-none"} group absolute left-4 sm:left-8 md:left-[15%] top-[52%] sm:top-1/2 -translate-y-1/2 z-20 flex items-center gap-2 text-[#efd392]/85 opacity-0 transition-colors hover:text-[#fff3cc] cursor-pointer`}
       >
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e3c17a]/55 bg-[#22150a]/72 transition group-hover:border-[#f8e1a6] group-hover:bg-[#352010]/88 shadow-[0_0_12px_rgba(235,192,108,0.18)]">←</span>
         <span className="hidden lg:block h-px w-10 bg-gradient-to-r from-[#e3c17a]/65 to-transparent transition-all group-hover:w-14" />
       </button>
       <button
+        ref={rightArrowRef}
         type="button"
         onMouseEnter={() => ambientMusic.playHover()}
         onClick={() => onSelect((index + 1) % 3)}
         aria-label="Bab berikutnya"
-        className={`${visible ? "pointer-events-auto" : "pointer-events-none"} group absolute right-4 sm:right-8 md:right-[15%] top-[52%] sm:top-1/2 -translate-y-1/2 z-20 flex items-center gap-2 text-[#efd392]/85 transition hover:text-[#fff3cc] cursor-pointer`}
+        className={`${visible ? "pointer-events-auto" : "pointer-events-none"} group absolute right-4 sm:right-8 md:right-[15%] top-[52%] sm:top-1/2 -translate-y-1/2 z-20 flex items-center gap-2 text-[#efd392]/85 opacity-0 transition-colors hover:text-[#fff3cc] cursor-pointer`}
       >
         <span className="hidden lg:block h-px w-10 bg-gradient-to-l from-[#e3c17a]/65 to-transparent transition-all group-hover:w-14" />
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e3c17a]/55 bg-[#22150a]/72 transition group-hover:border-[#f8e1a6] group-hover:bg-[#352010]/88 shadow-[0_0_12px_rgba(235,192,108,0.18)]">→</span>
@@ -254,15 +398,12 @@ export default function CarouselHUD({
 
       {/* Bottom Action Buttons (consistent double-bordered gold luxury pill across ALL 3 chapters) */}
       <div
-        className={`relative z-10 flex flex-col items-center gap-2 sm:gap-2.5 px-4 text-center transition-all duration-700 delay-300 ${
+        className={`relative z-10 flex flex-col items-center gap-2 sm:gap-2.5 px-4 text-center ${
           index === 2 ? "pb-[12.5vh] sm:pb-[10vh]" : "pb-[14vh] sm:pb-[10vh]"
         }`}
-        style={{
-          opacity: revealed ? 1 : 0,
-          transform: revealed ? "translateY(0)" : "translateY(18px)",
-        }}
       >
         <div
+          ref={actionsWrapRef}
           className={`flex items-center justify-center gap-2 sm:gap-3.5 max-w-[92vw] ${
             index === 2 ? "flex-col sm:flex-row" : "flex-wrap"
           }`}
@@ -324,7 +465,8 @@ export default function CarouselHUD({
         </div>
 
         <p
-          className="max-w-[540px] font-serif-text italic text-[12.5px] sm:text-[15px] leading-snug text-[#f0dbb2]/88"
+          ref={footRef}
+          className="max-w-[540px] font-serif-text italic text-[12.5px] sm:text-[15px] leading-snug text-[#f0dbb2]/88 opacity-0"
           style={{ textShadow: "0 2px 10px rgba(8,4,2,0.9)" }}
         >
           {index === 2
@@ -333,10 +475,11 @@ export default function CarouselHUD({
         </p>
         {onReturnTop && index === 2 && (
           <button
+            ref={returnRef}
             type="button"
             onMouseEnter={() => ambientMusic.playHover()}
             onClick={onReturnTop}
-            className={`${visible ? "pointer-events-auto" : "pointer-events-none"} inline-flex items-center gap-1.5 px-4 py-1 font-serif-display text-[9.5px] tracking-[0.26em] text-[#e6c67f]/82 uppercase transition hover:text-[#fff0bd] cursor-pointer`}
+            className={`${visible ? "pointer-events-auto" : "pointer-events-none"} inline-flex items-center gap-1.5 px-4 py-1 font-serif-display text-[9.5px] tracking-[0.26em] text-[#e6c67f]/82 uppercase opacity-0 transition-colors hover:text-[#fff0bd] cursor-pointer`}
           >
             <span>↑</span>
             <span>Kembali ke Sampul</span>
