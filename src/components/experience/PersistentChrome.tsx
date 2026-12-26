@@ -3,13 +3,15 @@
 import type { SectionId } from "./state";
 import { ambientMusic } from "@/lib/audio";
 
-const SECTION_LABELS = ["Sampul", "Pembuka", "Mempelai Pria", "Mempelai Wanita", "Gerbang", "Acara"];
+const LABELS_201 = ["Sampul", "Pembuka", "Mempelai Pria", "Mempelai Wanita", "Gerbang", "Acara"];
+const LABELS_202 = ["Sampul", "Pembuka", "Mempelai Wanita", "Mempelai Pria", "Gerbang", "Acara"];
 
 type Props = {
   section: SectionId;
   frameOpen: boolean;
   musicPlaying: boolean;
   showMusic: boolean;
+  brideFirst?: boolean;
   onJump: (s: SectionId) => void;
   onToggleMusic: () => void;
 };
@@ -19,9 +21,11 @@ export default function PersistentChrome({
   frameOpen,
   musicPlaying,
   showMusic,
+  brideFirst = false,
   onJump,
   onToggleMusic,
 }: Props) {
+  const SECTION_LABELS = brideFirst ? LABELS_202 : LABELS_201;
   return (
     <>
       {/* Subtle vertical section progress indicator (right edge — desktop/tablet only to keep mobile clean!) */}

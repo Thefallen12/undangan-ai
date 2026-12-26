@@ -260,7 +260,7 @@ export default function CrystalHUD({
             onMouseEnter={() => ambientMusic.playHover()}
             onClick={() => active && onOpenProfile(person)}
             className={`${show ? "pointer-events-auto" : "pointer-events-none"} ${
-              pulseProfile && active === "groom" ? "crystal-profile-pulse" : ""
+              pulseProfile && show ? "crystal-profile-pulse" : ""
             } group relative flex items-center gap-2.5 border-b border-[#e5c37a]/65 px-1 py-2 font-serif-text italic text-[19px] md:text-[24px] text-[#f5e1b8] transition-all hover:border-[#fff0bd] hover:text-[#fff6dc] cursor-pointer`}
           >
             <span>Lihat Profil</span>

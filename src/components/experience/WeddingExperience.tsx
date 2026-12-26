@@ -111,6 +111,11 @@ export default function WeddingExperience({
   }, []);
   const layout = useMemo(() => getLayout(vp.w / vp.h), [vp.w, vp.h]);
 
+  const brideFirst = invitationCode === "202";
+  useEffect(() => {
+    expState.brideFirst = brideFirst;
+  }, [brideFirst]);
+
   // Sync verified guest name & location strictly from PostgreSQL (never show raw random token)
   useEffect(() => {
     setGuest(initialGuest ?? null);
@@ -439,15 +444,23 @@ export default function WeddingExperience({
               }}
             >
               {section === 2
-                ? "ANGGA"
-                : section === 3
+                ? brideFirst
                   ? "ISRA"
+                  : "ANGGA"
+                : section === 3
+                  ? brideFirst
+                    ? "ANGGA"
+                    : "ISRA"
                   : section === 4
-                    ? "30 · 01 · 2027"
+                    ? invitationDate?.short ?? "30 · 01 · 2027"
                     : carouselIdx === 0
-                      ? "AKAD & RESEPSI"
+                      ? brideFirst
+                        ? "AKAD & RESEPSI"
+                        : "NGUNDUH MANTU"
                       : carouselIdx === 1
-                        ? "NGUNDUH MANTU"
+                        ? brideFirst
+                          ? "NGUNDUH MANTU"
+                          : "AKAD & RESEPSI"
                         : "ANGGA & ISRA"}
             </div>
           </div>
@@ -494,13 +507,24 @@ export default function WeddingExperience({
           ref={openingRef}
           visible={section === 1}
           photos={openingPhotos}
+          focusSlotKey={brideFirst ? "slot2" : "slot4"}
           onScrollNext={() => goToSection(2)}
           onClickGroomFrame={() => goToSection(2)}
         />
 
         {/* Sections 2 & 3: Crystal Editorial Leader Lines & Labels */}
         <CrystalHUD
-          active={section === 2 ? "groom" : section === 3 ? "bride" : null}
+          active={
+            section === 2
+              ? brideFirst
+                ? "bride"
+                : "groom"
+              : section === 3
+                ? brideFirst
+                  ? "groom"
+                  : "bride"
+                : null
+          }
           dateDisplay={invitationDate?.display}
           dateShort={invitationDate?.short}
           pulseProfile={pulseGroomProfile}
@@ -548,6 +572,7 @@ export default function WeddingExperience({
         frameOpen={framed}
         musicPlaying={musicPlaying}
         showMusic={showMusic}
+        brideFirst={brideFirst}
         onJump={(s) => goToSection(s)}
         onToggleMusic={toggleMusic}
       />

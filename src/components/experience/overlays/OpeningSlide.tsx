@@ -16,6 +16,7 @@ export type OpeningSlideHandle = {
 type Props = {
   visible: boolean;
   photos?: OpeningPhotoConfig[];
+  focusSlotKey?: "slot4" | "slot2";
   onScrollNext: () => void;
   onClickGroomFrame: () => void;
 };
@@ -106,11 +107,13 @@ function FramedSlot({
   setRef,
   setShadowRef,
   onClick,
+  hoverLabel,
 }: {
   photo: OpeningPhotoConfig;
   setRef: (el: HTMLDivElement | null) => void;
   setShadowRef: (el: HTMLDivElement | null) => void;
   onClick?: () => void;
+  hoverLabel?: string;
 }) {
   const layout = SLOT_LAYOUT[photo.slotKey];
   const posClass = OBJECT_POS_CLASS[photo.objectPosition] ?? "object-top";
@@ -124,7 +127,7 @@ function FramedSlot({
       data-par={layout.par}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? "Lihat profil Angga Okta Pratama" : undefined}
+      aria-label={interactive ? `Lihat profil ${hoverLabel ?? "mempelai"}` : undefined}
       onClick={onClick}
       onMouseEnter={interactive ? () => ambientMusic.playHover() : undefined}
       onKeyDown={
@@ -223,14 +226,14 @@ function FramedSlot({
         }}
       />
 
-      {/* Subtle golden interactive cue on Groom crystal (slot4) */}
+      {/* Subtle golden interactive cue on active featured crystal (slot4 for 201 / slot2 for 202) */}
       {interactive && (
         <div
           aria-hidden
           className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[#f0cf84]/45 bg-[#1b1008]/78 px-2 py-0.5 font-serif-display text-[8px] tracking-[0.16em] text-[#f5dfb0]/90 uppercase opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           style={{ zIndex: 20 }}
         >
-          Angga ↗
+          {hoverLabel ?? "Angga"} ↗
         </div>
       )}
     </div>
@@ -238,7 +241,7 @@ function FramedSlot({
 }
 
 const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide(
-  { visible, photos, onScrollNext, onClickGroomFrame },
+  { visible, photos, focusSlotKey = "slot4", onScrollNext, onClickGroomFrame },
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -260,7 +263,9 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
   const [morphActive, setMorphActive] = useState(false);
 
   const slots = photos && photos.length === 4 ? photos : WEDDING.openingPhotos;
-  const groomSlot = slots[3] ?? WEDDING.openingPhotos[3];
+  const focusIdx = focusSlotKey === "slot2" ? 1 : 3;
+  const focusSlot = slots[focusIdx] ?? WEDDING.openingPhotos[focusIdx];
+  const isBrideFocus = focusSlotKey === "slot2";
 
   const emitBurstAtScreen = (screenX: number, screenY: number, count = 26, speedMult = 1) => {
     const canvas = canvasRef.current;
@@ -317,11 +322,11 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
       isTransitioningRef.current = true;
       tlRef.current?.kill();
 
-      const slot4El = slotRefs.current[3];
+      const focusEl = slotRefs.current[focusIdx];
       const cloneEl = morphRef.current;
       const sheenEl = morphSheenRef.current;
       const rootEl = rootRef.current;
-      const rect = slot4El?.getBoundingClientRect();
+      const rect = focusEl?.getBoundingClientRect();
 
       if (!rect || rect.width < 10 || !cloneEl) {
         onMorphPeak();
@@ -371,8 +376,8 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
       });
       tlRef.current = tl;
 
-      // Hide original slot4 seamlessly right as persistent morph clone takes over on frame 0
-      if (slot4El) tl.set(slot4El, { opacity: 0 }, 0);
+      // Hide original featured slot seamlessly right as persistent morph clone takes over on frame 0
+      if (focusEl) tl.set(focusEl, { opacity: 0 }, 0);
 
       // Phase A (0.00s - 1.00s): Surrounding elements gently soften, expand & fade out (unhurried & elegant)
       tl.to(
@@ -405,16 +410,19 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
           0,
         );
 
-      [0, 1, 2].forEach((idx) => {
+      [0, 1, 2, 3].forEach((idx) => {
+        if (idx === focusIdx) return;
         const el = slotRefs.current[idx];
         if (!el) return;
         const d = SLOT_LAYOUT[slots[idx].slotKey].driftOut;
+        const dxOut = d.x === 0 ? 18 : d.x * 1.85;
+        const dyOut = d.y === 0 ? 44 : d.y * 1.85;
         tl.to(
           el,
           {
             opacity: 0,
-            x: d.x * 1.85,
-            y: d.y * 1.85,
+            x: dxOut,
+            y: dyOut,
             scale: 1.1,
             filter: "blur(8px)",
             duration: 0.96,
@@ -457,10 +465,10 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
         );
       }
 
-      // Phase C (1.08s - 2.22s): Slowly and gracefully reveal Section 201 underneath
+      // Phase C (1.08s - 2.22s): Slowly and gracefully reveal Section 201 / 202 underneath
       tl.add(() => {
         emitBurstAtScreen(window.innerWidth / 2, window.innerHeight / 2, 26, 1.1);
-        if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover("groom");
+        if (ambientMusic.isPlaying()) ambientMusic.playCrystalHover(isBrideFocus ? "bride" : "groom");
         onMorphPeak();
       }, 1.08);
 
@@ -554,13 +562,14 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
         if (!el) return;
         const d = SLOT_LAYOUT[slots[idx].slotKey].driftOut;
         const startAt = 0.16 + idx * 0.08;
+        const isFocus = idx === focusIdx;
         tl.fromTo(
           el,
           {
             opacity: 0,
-            x: idx === 3 ? 0 : d.x * 0.65,
-            y: idx === 3 ? 18 : d.y * 0.65,
-            scale: idx === 3 ? 1.16 : 1.05,
+            x: isFocus ? 0 : d.x * 0.65,
+            y: isFocus ? 18 : d.y * 0.65,
+            scale: isFocus ? 1.16 : 1.05,
             rotateX: 0,
             rotateY: 0,
             rotateZ: 0,
@@ -984,7 +993,8 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
                   setShadowRef={(el) => {
                     shadowRefs.current[idx] = el;
                   }}
-                  onClick={photo.slotKey === "slot4" ? onClickGroomFrame : undefined}
+                  hoverLabel={isBrideFocus ? "Isra" : "Angga"}
+                  onClick={photo.slotKey === focusSlotKey ? onClickGroomFrame : undefined}
                 />
               ))}
             </div>
@@ -1035,9 +1045,9 @@ const OpeningSlide = forwardRef<OpeningSlideHandle, Props>(function OpeningSlide
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={groomSlot.imageUrl}
+            src={focusSlot.imageUrl}
             alt=""
-            className={`h-full w-full object-cover ${OBJECT_POS_CLASS[groomSlot.objectPosition]}`}
+            className={`h-full w-full object-cover ${OBJECT_POS_CLASS[focusSlot.objectPosition]}`}
           />
           <div
             ref={morphSheenRef}

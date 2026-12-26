@@ -32,4 +32,6 @@ export const expState = {
   heroStarted: false,
   // modal open lock
   modalOpen: false,
+  // 202 (Isra) puts Bride crystal & slot2 first; 201 (Angga) puts Groom crystal & slot4 first
+  brideFirst: false,
 };

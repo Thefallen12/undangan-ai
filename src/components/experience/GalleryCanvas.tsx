@@ -936,11 +936,15 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
       const ny = -(((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1);
       ray.setFromCamera(tmp.v2.set(nx, ny), camera);
       if (p < 1.55) {
-        const hits = ray.intersectObject(groomCrystal.hitMesh, false);
-        if (hits.length) onSelectCrystal("groom");
+        const firstIsBride = expState.brideFirst;
+        const target = firstIsBride ? brideCrystal.hitMesh : groomCrystal.hitMesh;
+        const hits = ray.intersectObject(target, false);
+        if (hits.length) onSelectCrystal(firstIsBride ? "bride" : "groom");
       } else {
-        const hits = ray.intersectObject(brideCrystal.hitMesh, false);
-        if (hits.length) onSelectCrystal("bride");
+        const secondIsBride = !expState.brideFirst;
+        const target = secondIsBride ? brideCrystal.hitMesh : groomCrystal.hitMesh;
+        const hits = ray.intersectObject(target, false);
+        if (hits.length) onSelectCrystal(secondIsBride ? "bride" : "groom");
       }
     };
     dom.addEventListener("pointerup", onClick);
@@ -1321,8 +1325,9 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
     };
 
     gl.domElement.style.cursor = "default";
-    updateCrystal(groomCrystal, wGroom, 1, p - 1, true);
-    updateCrystal(brideCrystal, wBride, 1, p - 2, false);
+    const bf = expState.brideFirst;
+    updateCrystal(bf ? brideCrystal : groomCrystal, wGroom, 1, p - 1, !bf);
+    updateCrystal(bf ? groomCrystal : brideCrystal, wBride, 1, p - 2, bf);
 
     // Section 3 now uses the user's clean Ar Rum full-screen composition directly (old 3D ring portal removed)
     gateway.group.visible = false;
@@ -1390,7 +1395,7 @@ function UnifiedWorld({ assets, mobile, onReady, onSelectCrystal }: GalleryCanva
     const sandWeight = Math.max(wGroom, wBride);
     sandReveal.dispMesh.visible = sandWeight > 0.01;
     if (sandReveal.dispMesh.visible) {
-      const targetMode = wBride >= wGroom ? "bride" : "groom";
+      const targetMode = (expState.brideFirst ? wGroom >= wBride : wBride >= wGroom) ? "bride" : "groom";
       if (sandReveal.mode !== targetMode) {
         sandReveal.mode = targetMode;
         const set = targetMode === "bride" ? sandReveal.bImgs : sandReveal.gImgs;
