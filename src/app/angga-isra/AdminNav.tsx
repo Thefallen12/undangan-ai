@@ -6,6 +6,7 @@ const NAV = [
   ["tamu", "Tamu", "✦"],
   ["pembuka", "Foto Pembuka", "❖"],
   ["lagu", "Lagu", "♪"],
+  ["momen", "Momen & QR", "◎"],
   ["acara", "Acara", "◈"],
   ["gift", "Tanda Kasih", "◇"],
   ["ucapan", "Ucapan", "❝"],

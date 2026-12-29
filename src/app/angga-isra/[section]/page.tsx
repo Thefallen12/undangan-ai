@@ -19,6 +19,8 @@ import GuestLinkManager from "../GuestLinkManager";
 import GalleryUploadForm from "../GalleryUploadForm";
 import OpeningPhotosManager from "../OpeningPhotosManager";
 import AudioManager, { type AudioManagerState } from "../AudioManager";
+import MomentsQrManager from "../MomentsQrManager";
+import { isCloudinaryConfigured, listMomentPhotos } from "@/lib/moments";
 import { WEDDING, type OpeningPhotoConfig } from "@/data/wedding";
 import { getAdminUsername } from "@/lib/admin-auth";
 
@@ -34,6 +36,10 @@ const META: Record<string, { title: string; subtitle: string }> = {
   lagu: {
     title: "Lagu Latar Undangan",
     subtitle: "Ganti musik latar khusus untuk akun pengirim ini lewat unggah file atau URL langsung.",
+  },
+  momen: {
+    title: "Momen Publik & QR Kamera",
+    subtitle: "Unduh QR Code siap cetak untuk acara 201 & 202 dan kelola foto dari tamu.",
   },
   acara: {
     title: "Jadwal Acara",
@@ -281,6 +287,25 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
           defaultSrc={defaultSrc}
           defaultTitle={defaultTitle}
           sender={sender}
+        />
+      </SectionCard>
+    );
+  }
+
+  if (section === "momen") {
+    const data = await listMomentPhotos("all");
+    const storage = isCloudinaryConfigured() ? "cloudinary" : "db";
+    return (
+      <SectionCard
+        title={meta.title}
+        subtitle={meta.subtitle}
+        badge={`${data.stats.total} Foto · ${storage === "cloudinary" ? "Cloudinary" : "DB Fallback"}`}
+      >
+        <MomentsQrManager
+          photos={data.photos}
+          stats={data.stats}
+          storage={storage}
+          baseUrl={process.env.NEXT_PUBLIC_SITE_URL}
         />
       </SectionCard>
     );
@@ -640,7 +665,7 @@ export default async function SectionPage({ params }: { params: Promise<{ sectio
   }
 
   const settings = await prisma.weddingSetting.findMany({
-    where: { sender, section: { not: "audio_file" } },
+    where: { sender, section: { notIn: ["audio_file", "moment_meta", "moment_file"] } },
     orderBy: [{ section: "asc" }, { key: "asc" }],
   });
 
