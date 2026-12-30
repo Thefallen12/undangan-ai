@@ -4,10 +4,22 @@ import { useRef, useState } from "react";
 import { saveAudioUrl } from "./actions";
 
 export interface AudioManagerState {
-  mode: "default" | "upload" | "url";
+  mode: "default" | "library" | "upload" | "url";
+  trackId?: string;
   title: string;
   src: string;
   updatedAt?: string;
+}
+
+export interface AudioLibraryItem {
+  id: string;
+  title: string;
+  fileName?: string;
+  mime?: string;
+  size?: number;
+  src: string;
+  uploadedBy: string;
+  createdAt: string;
 }
 
 const MAX_MB = 12;
@@ -38,33 +50,39 @@ function formatSizeMb(bytes: number): string {
 
 export default function AudioManager({
   initial,
+  initialLibrary,
   defaultSrc,
   defaultTitle,
   sender,
 }: {
   initial: AudioManagerState;
+  initialLibrary: AudioLibraryItem[];
   defaultSrc: string;
   defaultTitle: string;
   sender: "201" | "202";
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [current, setCurrent] = useState<AudioManagerState>(initial);
+  const [library, setLibrary] = useState<AudioLibraryItem[]>(initialLibrary);
   const [uploadTitle, setUploadTitle] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [urlInput, setUrlInput] = useState(initial.mode === "url" ? initial.src : "");
   const [urlTitle, setUrlTitle] = useState(initial.mode === "url" ? initial.title : "");
-  const [busy, setBusy] = useState<"upload" | "url" | "reset" | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const badge =
-    current.mode === "upload"
-      ? { text: "Upload DB", cls: "border-emerald-400/35 bg-emerald-950/50 text-emerald-200" }
+    current.mode === "library" || current.mode === "upload"
+      ? { text: "Koleksi DB", cls: "border-emerald-400/35 bg-emerald-950/50 text-emerald-200" }
       : current.mode === "url"
         ? { text: "URL Kustom", cls: "border-sky-400/35 bg-sky-950/50 text-sky-200" }
         : { text: "Bawaan", cls: "border-[#d8b068]/32 bg-[#2a1a0c]/80 text-[#ecd194]" };
 
   const updatedLabel = formatUpdatedAt(current.updatedAt);
+
+  const isTrackActive = (item: AudioLibraryItem) =>
+    current.trackId === item.id || current.src === item.src;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setError(null);
@@ -91,7 +109,7 @@ export default function AudioManager({
     }
     setBusy("upload");
     setError(null);
-    setStatus("Mengunggah lagu ke database...");
+    setStatus("Mengunggah lagu ke koleksi database...");
     try {
       const fd = new FormData();
       fd.set("file", selectedFile);
@@ -102,13 +120,19 @@ export default function AudioManager({
         error?: string;
         src?: string;
         title?: string;
+        trackId?: string;
         size?: number;
+        track?: AudioLibraryItem;
       };
       if (!res.ok || !data.ok || !data.src) {
         throw new Error(data.error || "Gagal mengunggah lagu.");
       }
+      if (data.track) {
+        setLibrary((prev) => [data.track!, ...prev]);
+      }
       setCurrent({
-        mode: "upload",
+        mode: "library",
+        trackId: data.trackId,
         title: data.title || selectedFile.name,
         src: data.src,
         updatedAt: new Date().toISOString(),
@@ -117,11 +141,70 @@ export default function AudioManager({
       setUploadTitle("");
       if (fileRef.current) fileRef.current.value = "";
       setStatus(
-        `Lagu berhasil diganti & tersimpan (${data.size ? formatSizeMb(data.size) : "OK"}) ✓`,
+        `Lagu ditambahkan ke koleksi & langsung dipakai (${data.size ? formatSizeMb(data.size) : "OK"}) ✓`,
       );
     } catch (err) {
       setStatus(null);
       setError(err instanceof Error ? err.message : "Gagal mengunggah lagu.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleUseTrack = async (trackId: string, label: string) => {
+    setBusy(`use:${trackId}`);
+    setError(null);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/audio", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trackId }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        mode?: AudioManagerState["mode"];
+        trackId?: string;
+        title?: string;
+        src?: string;
+        updatedAt?: string;
+      };
+      if (!res.ok || !data.ok || !data.src) {
+        throw new Error(data.error || "Gagal mengganti lagu.");
+      }
+      setCurrent({
+        mode: data.mode ?? "library",
+        trackId: data.trackId,
+        title: data.title ?? label,
+        src: data.src,
+        updatedAt: data.updatedAt,
+      });
+      setStatus(`Lagu aktif diganti ke "${data.title ?? label}" tanpa upload ulang ✓`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengganti lagu.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleDeleteTrack = async (item: AudioLibraryItem) => {
+    if (!window.confirm(`Hapus lagu "${item.title}" dari koleksi permanen?`)) return;
+    setBusy(`del:${item.id}`);
+    setError(null);
+    setStatus(null);
+    try {
+      const res = await fetch(`/api/audio?id=${encodeURIComponent(item.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Gagal menghapus lagu.");
+      setLibrary((prev) => prev.filter((t) => t.id !== item.id));
+      if (isTrackActive(item)) {
+        setCurrent({ mode: "default", trackId: "default", title: defaultTitle, src: defaultSrc });
+      }
+      setStatus(`Lagu "${item.title}" dihapus dari koleksi.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menghapus lagu.");
     } finally {
       setBusy(null);
     }
@@ -142,6 +225,7 @@ export default function AudioManager({
       }
       setCurrent({
         mode: "url",
+        trackId: undefined,
         title: res.title,
         src: res.src,
         updatedAt: res.updatedAt,
@@ -155,25 +239,7 @@ export default function AudioManager({
   };
 
   const handleReset = async () => {
-    setBusy("reset");
-    setError(null);
-    setStatus(null);
-    try {
-      const res = await fetch("/api/audio", { method: "DELETE" });
-      if (!res.ok) {
-        throw new Error("Gagal mereset lagu ke bawaan.");
-      }
-      setCurrent({ mode: "default", title: defaultTitle, src: defaultSrc });
-      setUrlInput("");
-      setUrlTitle("");
-      setSelectedFile(null);
-      if (fileRef.current) fileRef.current.value = "";
-      setStatus("Lagu dikembalikan ke bawaan (Sabda Cinta) ✓");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mereset lagu.");
-    } finally {
-      setBusy(null);
-    }
+    await handleUseTrack("default", defaultTitle);
   };
 
   return (
@@ -208,20 +274,13 @@ export default function AudioManager({
               onClick={handleReset}
               className="cursor-pointer whitespace-nowrap rounded-xl border border-[#d8b068]/32 bg-[#22140a] px-3 py-1.5 text-[11px] text-[#e6ca8e] transition hover:border-rose-400/50 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {busy === "reset" ? "Mereset..." : "Reset ke Lagu Bawaan"}
+              {busy === "use:default" ? "Mereset..." : "Pakai Lagu Bawaan"}
             </button>
           </div>
         </div>
 
         <div className="mt-4 rounded-xl border border-[#d8b068]/18 bg-[#120905]/85 p-3">
-          {/* Keyed by src so browser reloads player cleanly after song switch */}
-          <audio
-            key={current.src}
-            controls
-            preload="metadata"
-            src={current.src}
-            className="w-full h-10"
-          />
+          <audio key={current.src} controls preload="metadata" src={current.src} className="w-full h-10" />
         </div>
 
         {status && (
@@ -236,22 +295,133 @@ export default function AudioManager({
         )}
       </div>
 
+      {/* Reusable Shared Audio Library */}
+      <div className="rounded-2xl border border-[#d8b068]/26 bg-[#180e07]/78 p-4 sm:p-5 shadow-[0_12px_30px_rgba(0,0,0,0.34)]">
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="font-mono text-[10px] tracking-[0.16em] text-[#d8b068]/75 uppercase">
+              Koleksi Lagu Tersimpan · Sekali Upload
+            </div>
+            <h3 className="mt-0.5 font-serif-display text-[16px] font-semibold text-[#f6e4ba]">
+              Pilih &amp; Tukar Lagu ({library.length + 1} Tersedia)
+            </h3>
+            <p className="mt-0.5 text-[11.5px] text-[#d4b880]/75">
+              Semua lagu yang sudah pernah diunggah tersimpan di sini dan bisa langsung dipakai ulang untuk akun <strong className="text-[#fae6b6]">201</strong> maupun <strong className="text-[#fae6b6]">202</strong> tanpa upload ulang.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-2.5">
+          {/* Default built-in track row */}
+          <div
+            className={`flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+              current.mode === "default"
+                ? "border-emerald-400/40 bg-emerald-950/20"
+                : "border-[#d8b068]/18 bg-[#120905]/70"
+            }`}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="truncate font-medium text-[13.5px] text-[#fae6b6]">
+                  {defaultTitle}
+                </span>
+                <span className="rounded-full border border-[#d8b068]/30 bg-[#27180c] px-2 py-0.5 font-mono text-[9.5px] text-[#e7cf98] uppercase">
+                  Bawaan
+                </span>
+                {current.mode === "default" && (
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-950/55 px-2 py-0.5 font-mono text-[9.5px] text-emerald-200 uppercase">
+                    Sedang Dipakai
+                  </span>
+                )}
+              </div>
+              <audio controls preload="none" src={defaultSrc} className="mt-2 h-8 w-full max-w-[420px]" />
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={busy !== null || current.mode === "default"}
+                onClick={handleReset}
+                className="cursor-pointer whitespace-nowrap rounded-xl border border-[#f5dfa1]/60 bg-[#3a2614] px-3.5 py-2 text-[11px] font-medium text-[#fae6b6] transition hover:bg-[#4d331b] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {current.mode === "default" ? "Aktif" : "Gunakan"}
+              </button>
+            </div>
+          </div>
+
+          {/* Uploaded library tracks */}
+          {library.map((item) => {
+            const active = isTrackActive(item);
+            return (
+              <div
+                key={item.id}
+                className={`flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                  active
+                    ? "border-emerald-400/40 bg-emerald-950/20"
+                    : "border-[#d8b068]/18 bg-[#120905]/70"
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-medium text-[13.5px] text-[#fae6b6]">
+                      {item.title}
+                    </span>
+                    <span className="rounded-full border border-[#d8b068]/26 bg-[#24150a] px-2 py-0.5 font-mono text-[9.5px] text-[#e0c486]">
+                      Oleh {item.uploadedBy}
+                    </span>
+                    {item.size ? (
+                      <span className="font-mono text-[10px] text-[#cbb077]/70">
+                        {formatSizeMb(item.size)}
+                      </span>
+                    ) : null}
+                    {active && (
+                      <span className="rounded-full border border-emerald-400/40 bg-emerald-950/55 px-2 py-0.5 font-mono text-[9.5px] text-emerald-200 uppercase">
+                        Sedang Dipakai
+                      </span>
+                    )}
+                  </div>
+                  <audio controls preload="none" src={item.src} className="mt-2 h-8 w-full max-w-[420px]" />
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy !== null || active}
+                    onClick={() => handleUseTrack(item.id, item.title)}
+                    className="cursor-pointer whitespace-nowrap rounded-xl border border-[#f5dfa1]/65 bg-gradient-to-b from-[#edd089] via-[#cfa556] to-[#a97d32] px-3.5 py-2 font-serif-display text-[10px] font-semibold tracking-[0.12em] text-[#1c1006] uppercase transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {busy === `use:${item.id}` ? "Memilih..." : active ? "Aktif" : "Gunakan"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => handleDeleteTrack(item)}
+                    className="cursor-pointer whitespace-nowrap rounded-xl border border-rose-400/32 bg-rose-950/35 px-3 py-2 text-[11px] text-rose-200 transition hover:bg-rose-900/55 disabled:opacity-40"
+                  >
+                    {busy === `del:${item.id}` ? "..." : "Hapus"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Upload & URL Forms side-by-side on desktop */}
       <div className="grid gap-4 lg:grid-cols-2">
-        {/* Upload file card */}
         <form
           onSubmit={handleUploadSubmit}
           className="flex flex-col rounded-2xl border border-[#d8b068]/24 bg-[#180e07]/75 p-4 sm:p-5 shadow-[0_12px_30px_rgba(0,0,0,0.32)]"
         >
           <div className="mb-3">
             <div className="font-mono text-[10px] tracking-[0.16em] text-[#d8b068]/75 uppercase">
-              Opsi 1 · Direkomendasikan
+              Opsi 1 · Tambah ke Koleksi
             </div>
             <h3 className="mt-0.5 font-serif-display text-[16px] font-semibold text-[#f6e4ba]">
-              Unggah File Audio
+              Unggah Lagu Baru
             </h3>
             <p className="mt-1 text-[12px] leading-relaxed text-[#d4b880]/75">
-              File disimpan di PostgreSQL dan diputar lewat streaming byte-range (HTTP 206) sehingga lancar di iOS Safari &amp; WhatsApp.
+              Lagu lama tidak akan tertimpa — setiap file baru langsung masuk ke koleksi dan bisa ditukar kapan saja.
             </p>
           </div>
 
@@ -297,12 +467,11 @@ export default function AudioManager({
               disabled={busy !== null || !selectedFile}
               className="cursor-pointer inline-flex h-[42px] w-full items-center justify-center rounded-xl border border-[#f5dfa1]/75 bg-gradient-to-b from-[#edd089] via-[#cfa556] to-[#a97d32] px-5 font-serif-display text-[11px] font-semibold tracking-[0.16em] text-[#1c1006] uppercase shadow-[0_6px_20px_rgba(0,0,0,0.4)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {busy === "upload" ? "Mengunggah..." : "Simpan & Gunakan Lagu"}
+              {busy === "upload" ? "Mengunggah..." : "Simpan ke Koleksi & Gunakan"}
             </button>
           </div>
         </form>
 
-        {/* Direct URL / path card */}
         <form
           onSubmit={handleUrlSubmit}
           className="flex flex-col rounded-2xl border border-[#d8b068]/24 bg-[#180e07]/75 p-4 sm:p-5 shadow-[0_12px_30px_rgba(0,0,0,0.32)]"
@@ -344,7 +513,7 @@ export default function AudioManager({
             </label>
 
             <div className="rounded-xl border border-amber-400/22 bg-amber-950/25 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#ebd29a]/82">
-              Catatan: Beberapa URL eksternal membatasi CORS untuk Web Audio API. Untuk hasil paling stabil di HP &amp; WhatsApp, disarankan memakai <strong className="text-[#fae6b6]">Unggah File Audio</strong> di samping.
+              Catatan: Beberapa URL eksternal membatasi CORS untuk Web Audio API. Untuk hasil paling stabil di HP &amp; WhatsApp, disarankan memakai <strong className="text-[#fae6b6]">Unggah Lagu Baru</strong> di samping.
             </div>
           </div>
 

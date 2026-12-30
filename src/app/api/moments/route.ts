@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { isAdminSessionValid } from "@/lib/admin-auth";
 import {
   createMomentId,
   isCloudinaryConfigured,
@@ -17,14 +18,27 @@ const ALLOWED_MIME = new Set(["image/jpeg", "image/jpg", "image/png", "image/web
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const rawSender = url.searchParams.get("sender");
-  const filterSender: "all" | MomentSender =
-    rawSender === "201" ? "201" : rawSender === "202" ? "202" : "all";
+  const rawSender = url.searchParams.get("sender")?.trim();
+  const isAdmin = await isAdminSessionValid();
+
+  let filterSender: "all" | MomentSender;
+  if (rawSender === "201" || rawSender === "202") {
+    filterSender = rawSender;
+  } else if (isAdmin && rawSender === "all") {
+    filterSender = "all";
+  } else {
+    // Strictly block public cross-sender / unfiltered listing
+    return NextResponse.json(
+      { error: "Parameter sender wajib 201 atau 202." },
+      { status: 400 },
+    );
+  }
 
   const data = await listMomentPhotos(filterSender);
   return NextResponse.json(
     {
       storage: isCloudinaryConfigured() ? "cloudinary" : "db",
+      sender: filterSender,
       ...data,
     },
     { headers: { "Cache-Control": "no-store" } },

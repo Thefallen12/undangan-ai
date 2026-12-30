@@ -11,10 +11,15 @@ export async function GET(
   const { id } = await params;
   const url = new URL(request.url);
   const download = url.searchParams.get("download") === "1";
-  const senderParam = url.searchParams.get("sender");
+  const senderParam = url.searchParams.get("sender")?.trim();
+  const isAdmin = await isAdminSessionValid();
+
+  if (senderParam !== "201" && senderParam !== "202" && !isAdmin) {
+    return NextResponse.json({ error: "Kode acara tidak valid." }, { status: 400 });
+  }
   const senderFilter = senderParam === "202" ? "202" : senderParam === "201" ? "201" : null;
 
-  // Check metadata row first (handles Cloudinary redirects cleanly)
+  // Check metadata row strictly scoped to the requested sender (prevent cross-QR access)
   const metaRow = await prisma.weddingSetting.findFirst({
     where: {
       section: "moment_meta",
@@ -95,10 +100,15 @@ export async function DELETE(
   if (!(await isAdminSessionValid())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const { getAdminUsername } = await import("@/lib/admin-auth");
+  const adminSender = await getAdminUsername();
+  if (!adminSender) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await params;
 
   const metaRow = await prisma.weddingSetting.findFirst({
-    where: { section: "moment_meta", key: id },
+    where: { section: "moment_meta", key: id, sender: adminSender },
     select: { sender: true, value: true },
   });
 

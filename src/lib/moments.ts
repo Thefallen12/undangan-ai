@@ -165,14 +165,6 @@ export async function listMomentPhotos(filterSender: "all" | MomentSender = "all
     orderBy: { createdAt: "desc" },
   });
 
-  const allRows =
-    filterSender === "all"
-      ? rows
-      : await prisma.weddingSetting.findMany({
-          where: { section: "moment_meta" },
-          select: { sender: true, value: true },
-        });
-
   const parseMeta = (raw: string): MomentPhoto | null => {
     try {
       const p = JSON.parse(raw) as Partial<MomentPhoto>;
@@ -209,22 +201,17 @@ export async function listMomentPhotos(filterSender: "all" | MomentSender = "all
   let count201 = 0;
   let count202 = 0;
   const people = new Set<string>();
-  for (const r of allRows) {
-    if (r.sender === "202") count202++;
+  for (const ph of photos) {
+    if (ph.sender === "202") count202++;
     else count201++;
-    try {
-      const p = JSON.parse(r.value) as { guestName?: string };
-      const key = (p.guestName ?? "").trim().toLowerCase();
-      if (key) people.add(key);
-    } catch {
-      /* ignore */
-    }
+    const key = ph.guestName.trim().toLowerCase();
+    if (key) people.add(key);
   }
 
   return {
     photos,
     stats: {
-      total: count201 + count202,
+      total: photos.length,
       count201,
       count202,
       participants: people.size,

@@ -364,16 +364,11 @@ export async function saveAudioUrl(formData: FormData) {
   const updatedAt = new Date().toISOString();
   const metaPayload = JSON.stringify({ mode: "url", title, src, updatedAt });
 
-  await prisma.$transaction([
-    prisma.weddingSetting.deleteMany({
-      where: { sender, section: "audio_file", key: "data" },
-    }),
-    prisma.weddingSetting.upsert({
-      where: { sender_section_key: { sender, section: "audio", key: "bgm" } },
-      update: { value: metaPayload },
-      create: { sender, section: "audio", key: "bgm", value: metaPayload },
-    }),
-  ]);
+  await prisma.weddingSetting.upsert({
+    where: { sender_section_key: { sender, section: "audio", key: "bgm" } },
+    update: { value: metaPayload },
+    create: { sender, section: "audio", key: "bgm", value: metaPayload },
+  });
 
   revalidatePath("/");
   revalidatePath("/angga-isra/lagu");
@@ -385,13 +380,7 @@ export async function resetAudio() {
   const sender = await getAdminUsername();
   if (!sender) return;
   await prisma.weddingSetting.deleteMany({
-    where: {
-      sender,
-      OR: [
-        { section: "audio_file", key: "data" },
-        { section: "audio", key: "bgm" },
-      ],
-    },
+    where: { sender, section: "audio", key: "bgm" },
   });
   revalidatePath("/");
   revalidatePath("/angga-isra/lagu");

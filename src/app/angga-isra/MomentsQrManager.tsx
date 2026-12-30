@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { SENDER_EVENT_INFO, type MomentPhoto, type MomentSender } from "@/lib/moments-shared";
 
 type Props = {
+  sender: MomentSender;
   photos: MomentPhoto[];
   stats: { total: number; count201: number; count202: number; participants: number };
   storage: "cloudinary" | "db";
@@ -53,11 +54,14 @@ function QrCard({
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="font-mono text-[10px] tracking-[0.18em] text-[#d8b068]/80 uppercase">
-            Barcode Kamera · Kode {sender}
+            Barcode Kamera · Khusus Kode {sender}
           </div>
           <h3 className="mt-0.5 font-serif-display text-[17px] font-semibold text-[#fae6b6]">
             {info.label} · {info.dateLabel}
           </h3>
+          <p className="mt-1 text-[11.5px] text-[#d4b880]/75">
+            Tamu yang memindai QR ini hanya bisa melihat dan mengunduh foto dari acara <strong className="text-[#fae6b6]">{sender} ({info.label})</strong>.
+          </p>
         </div>
         <span className="shrink-0 rounded-full border border-[#d8b068]/32 bg-[#2b1a0c] px-2.5 py-0.5 font-mono text-[10px] text-[#f0d89e]">
           {count} foto
@@ -70,10 +74,10 @@ function QrCard({
           <img
             src={dataUrl}
             alt={`QR Kamera ${sender}`}
-            className="h-48 w-48 rounded-xl border border-[#f0cf84]/40 bg-[#fff8e8] p-1.5 shadow-lg"
+            className="h-52 w-52 rounded-xl border border-[#f0cf84]/40 bg-[#fff8e8] p-1.5 shadow-lg"
           />
         ) : (
-          <div className="flex h-48 w-48 items-center justify-center rounded-xl border border-[#d8b068]/20 text-[12px] text-[#cfae72]/60">
+          <div className="flex h-52 w-52 items-center justify-center rounded-xl border border-[#d8b068]/20 text-[12px] text-[#cfae72]/60">
             Menyiapkan QR...
           </div>
         )}
@@ -120,14 +124,21 @@ function QrCard({
           rel="noreferrer"
           className="inline-flex items-center justify-center rounded-xl border border-[#d8b068]/22 bg-[#1c1008] px-3 py-1.5 text-[11px] text-[#e0c484] hover:border-[#f0cf84]"
         >
-          Album Publik ↗
+          Album Publik {sender} ↗
         </a>
       </div>
     </div>
   );
 }
 
-export default function MomentsQrManager({ photos: initialPhotos, stats, storage, baseUrl }: Props) {
+export default function MomentsQrManager({
+  sender,
+  photos: initialPhotos,
+  stats,
+  storage,
+  baseUrl,
+}: Props) {
+  const info = SENDER_EVENT_INFO[sender];
   const [photos, setPhotos] = useState<MomentPhoto[]>(initialPhotos);
   const [origin, setOrigin] = useState(baseUrl ?? "");
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -162,30 +173,33 @@ export default function MomentsQrManager({ photos: initialPhotos, stats, storage
             }`}
           />
           {storage === "cloudinary"
-            ? "Penyimpanan Cloudinary aktif — foto langsung terunggah ke Cloud CDN & folder terpisah 201/202."
-            : "Mode cadangan DB aktif — foto tersimpan aman sementara. Tambahkan CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, & CLOUDINARY_API_SECRET di .env untuk upload otomatis ke Cloudinary."}
+            ? `Cloudinary aktif — foto kode ${sender} tersimpan terpisah di folder undangan-angga-isra/${sender}.`
+            : "Mode cadangan DB aktif — tambahkan CLOUDINARY_URL di Environment Variables Hostinger agar foto otomatis masuk Cloudinary."}
         </div>
         <a
-          href="/momen"
+          href={`/momen?code=${sender}`}
           target="_blank"
           rel="noreferrer"
           className="whitespace-nowrap rounded-full border border-[#d8b068]/45 bg-[#2a1a0c] px-3.5 py-1 text-[11px] font-medium text-[#fae6b6] hover:border-[#f0cf84]"
         >
-          Buka Album Publik ↗
+          Buka Album {sender} ↗
         </a>
       </div>
 
-      {/* Printable QR Cards */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <QrCard sender="201" origin={origin || "https://angga-isra.online"} count={stats.count201} />
-        <QrCard sender="202" origin={origin || "https://angga-isra.online"} count={stats.count202} />
+      {/* Printable QR Card strictly scoped to this sender */}
+      <div className="max-w-[540px]">
+        <QrCard
+          sender={sender}
+          origin={origin || "https://angga-isra.online"}
+          count={stats.total}
+        />
       </div>
 
-      {/* Photo moderation list */}
+      {/* Photo moderation list strictly scoped to this sender */}
       <div>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-serif-display text-[15px] font-semibold tracking-[0.06em] text-[#fae6b6]">
-            Moderasi Foto Masuk ({photos.length})
+            Moderasi Foto {info.label} ({photos.length})
           </h3>
           <span className="text-[11px] text-[#cfb278]/75">
             {stats.participants} tamu telah mengunggah foto
@@ -194,7 +208,7 @@ export default function MomentsQrManager({ photos: initialPhotos, stats, storage
 
         {photos.length === 0 ? (
           <div className="rounded-xl border border-[#d8b068]/18 bg-[#140b06]/70 px-4 py-10 text-center text-[12.5px] italic text-[#cba96d]/70">
-            Belum ada foto dari tamu. Cetak QR di atas atau tes langsung melalui tombol Tes Kamera.
+            Belum ada foto masuk untuk kode {sender} ({info.label}).
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

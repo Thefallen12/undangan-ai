@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MOMENT_FILTERS,
   MOMENT_FILTER_MAP,
@@ -18,9 +18,9 @@ type Stats = {
 };
 
 type Props = {
+  sender: MomentSender;
   initialPhotos: MomentPhoto[];
   initialStats: Stats;
-  initialFilter: "all" | MomentSender;
   storage: "cloudinary" | "db";
   initialGuest?: string | null;
 };
@@ -48,9 +48,15 @@ async function compressImageForUpload(file: File, filter: MomentFilterId): Promi
     ctx.drawImage(img, 0, 0, w, h);
     ctx.filter = "none";
 
-    // Subtle film vignette when preset enables it
     if (preset && preset.vignette > 0) {
-      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.72);
+      const g = ctx.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(w, h) * 0.3,
+        w / 2,
+        h / 2,
+        Math.max(w, h) * 0.72,
+      );
       g.addColorStop(0, "rgba(0,0,0,0)");
       g.addColorStop(1, `rgba(14,8,4,${preset.vignette})`);
       ctx.fillStyle = g;
@@ -89,25 +95,22 @@ function triggerDownload(url: string, filename: string) {
 }
 
 export default function PublicMomentsGallery({
+  sender,
   initialPhotos,
   initialStats,
-  initialFilter,
   storage: initialStorage,
   initialGuest,
 }: Props) {
+  const info = SENDER_EVENT_INFO[sender];
   const [photos, setPhotos] = useState<MomentPhoto[]>(initialPhotos);
   const [stats, setStats] = useState<Stats>(initialStats);
-  const [filter, setFilter] = useState<"all" | MomentSender>(initialFilter);
   const [storage, setStorage] = useState<"cloudinary" | "db">(initialStorage);
   const [loading, setLoading] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
-  // Quick upload modal state
+  // Quick upload modal state (strictly locked to THIS sender/QR code!)
   const [uploadOpen, setUploadOpen] = useState(false);
   const [guestName, setGuestName] = useState(initialGuest ?? "");
-  const [uploadSender, setUploadSender] = useState<MomentSender>(
-    initialFilter === "202" ? "202" : "201",
-  );
   const [uploadFilter, setUploadFilter] = useState<MomentFilterId>("vintage");
   const [caption, setCaption] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -122,34 +125,27 @@ export default function PublicMomentsGallery({
     }
   }, [guestName]);
 
-  const filteredPhotos = useMemo(() => {
-    if (filter === "all") return photos;
-    return photos.filter((p) => p.sender === filter);
-  }, [photos, filter]);
-
-  const activePhoto = lightboxIdx !== null ? filteredPhotos[lightboxIdx] ?? null : null;
+  const activePhoto = lightboxIdx !== null ? photos[lightboxIdx] ?? null : null;
 
   useEffect(() => {
     if (lightboxIdx === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setLightboxIdx(null);
       if (e.key === "ArrowRight") {
-        setLightboxIdx((i) => (i === null ? null : (i + 1) % filteredPhotos.length));
+        setLightboxIdx((i) => (i === null ? null : (i + 1) % photos.length));
       }
       if (e.key === "ArrowLeft") {
-        setLightboxIdx((i) =>
-          i === null ? null : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
-        );
+        setLightboxIdx((i) => (i === null ? null : (i - 1 + photos.length) % photos.length));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [lightboxIdx, filteredPhotos.length]);
+  }, [lightboxIdx, photos.length]);
 
   const refresh = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/moments?sender=all", { cache: "no-store" });
+      const res = await fetch(`/api/moments?sender=${sender}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as {
         storage: "cloudinary" | "db";
@@ -182,7 +178,7 @@ export default function PublicMomentsGallery({
         const blob = await compressImageForUpload(file, uploadFilter);
         const fd = new FormData();
         fd.set("file", blob, `moment-${Date.now()}.jpg`);
-        fd.set("sender", uploadSender);
+        fd.set("sender", sender);
         fd.set("guestName", cleanName);
         fd.set("filter", uploadFilter);
         if (caption.trim()) fd.set("caption", caption.trim());
@@ -196,7 +192,7 @@ export default function PublicMomentsGallery({
         setPhotos((prev) => [data.photo!, ...prev]);
       }
       setCaption("");
-      setUploadMsg(`${success} foto berhasil ditambahkan ke album bersama ✓`);
+      setUploadMsg(`${success} foto berhasil ditambahkan ke album ${info.label} ✓`);
       await refresh();
       window.setTimeout(() => {
         setUploadOpen(false);
@@ -211,7 +207,7 @@ export default function PublicMomentsGallery({
     }
   };
 
-  const cameraHref = filter === "202" ? "/kamera?code=202" : "/kamera?code=201";
+  const cameraHref = `/kamera?code=${sender}`;
 
   return (
     <main
@@ -226,7 +222,7 @@ export default function PublicMomentsGallery({
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="min-w-0">
             <div className="font-mono text-[9.5px] tracking-[0.22em] text-[#d8b068]/75 uppercase">
-              Album Publik Bersama · 201 &amp; 202
+              Album Khusus Acara · {info.code} · {info.label}
             </div>
             <h1 className="truncate font-serif-display text-[17px] sm:text-[21px] font-semibold tracking-[0.06em] gold-text">
               Momen Angga &amp; Isra
@@ -265,8 +261,8 @@ export default function PublicMomentsGallery({
       </header>
 
       <div className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 sm:py-8">
-        {/* Hero stats strip (matching satualbum.id vibe) */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* Strictly scoped stats strip for THIS QR code only */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-[#d8b068]/26 bg-[#1e1209]/82 p-4">
             <div className="font-mono text-[9.5px] tracking-[0.2em] text-[#d8bc82]/75 uppercase">
               Total Momen
@@ -287,70 +283,31 @@ export default function PublicMomentsGallery({
             </div>
             <div className="mt-1.5 text-[11px] text-[#cbb077]/70">Tamu berbagi foto</div>
           </div>
-          <div className="rounded-2xl border border-[#d8b068]/26 bg-[#1e1209]/82 p-4">
+          <div className="col-span-2 rounded-2xl border border-[#d8b068]/26 bg-[#1e1209]/82 p-4 sm:col-span-1">
             <div className="font-mono text-[9.5px] tracking-[0.2em] text-[#d8bc82]/75 uppercase">
-              201 · Burni Bius
+              Lokasi Acara ({info.code})
             </div>
-            <div className="mt-1 font-serif-display text-[28px] leading-none font-semibold text-[#f6e3b5]">
-              {stats.count201}
+            <div className="mt-1 font-serif-display text-[22px] leading-tight font-semibold text-[#f6e3b5]">
+              {info.label}
             </div>
-            <div className="mt-1.5 text-[11px] text-[#cbb077]/70">30 Jan 2027</div>
-          </div>
-          <div className="rounded-2xl border border-[#d8b068]/26 bg-[#1e1209]/82 p-4">
-            <div className="font-mono text-[9.5px] tracking-[0.2em] text-[#d8bc82]/75 uppercase">
-              202 · Lhokseumawe
-            </div>
-            <div className="mt-1 font-serif-display text-[28px] leading-none font-semibold text-[#f6e3b5]">
-              {stats.count202}
-            </div>
-            <div className="mt-1.5 text-[11px] text-[#cbb077]/70">23 Jan 2027</div>
+            <div className="mt-1 text-[11px] text-[#cbb077]/70">{info.dateLabel}</div>
           </div>
         </section>
 
-        {/* Filter Pills */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["all", `Semua (${stats.total})`],
-                ["201", `201 · Burni Bius (${stats.count201})`],
-                ["202", `202 · Lhokseumawe (${stats.count202})`],
-              ] as const
-            ).map(([val, label]) => {
-              const active = filter === val;
-              return (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => {
-                    setFilter(val);
-                    setLightboxIdx(null);
-                  }}
-                  className={`cursor-pointer rounded-full border px-4 py-1.5 text-[12px] transition ${
-                    active
-                      ? "border-[#f0cf84]/75 bg-[#3e2814] font-medium text-[#fff0c6]"
-                      : "border-[#d8b068]/25 bg-[#1b1008]/80 text-[#dfc692]/80 hover:border-[#d8b068]/50"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="text-[11.5px] italic text-[#d5ba82]/75">
-            Klik foto untuk memperbesar atau tekan ⬇ untuk langsung mengunduh.
-          </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[11.5px] italic text-[#d5ba82]/75">
+          <span>Menampilkan khusus foto hasil QR Code {info.code} ({info.label}).</span>
+          <span>Klik foto untuk memperbesar atau tekan ⬇ untuk langsung mengunduh.</span>
         </div>
 
         {/* Photo Grid */}
-        {filteredPhotos.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-[#d8b068]/22 bg-[#1a0f08]/75 px-6 py-16 text-center">
+        {photos.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-[#d8b068]/22 bg-[#1a0f08]/75 px-6 py-16 text-center">
             <div className="text-[36px] text-[#e6c478]/80">◎</div>
             <h2 className="mt-2 font-serif-display text-[20px] font-semibold gold-text">
-              Belum Ada Momen Foto
+              Belum Ada Foto di {info.label}
             </h2>
             <p className="mx-auto mt-2 max-w-[440px] text-[13.5px] leading-relaxed text-[#dfc794]/80">
-              Jadilah yang pertama mengabadikan momen bahagia Angga &amp; Isra menggunakan kamera film QR atau unggah dari galeri HP Anda.
+              Jadilah yang pertama mengabadikan momen di acara <strong className="text-[#fae6b6]">{info.label}</strong> menggunakan kamera film QR atau unggah dari galeri HP Anda.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <a
@@ -369,9 +326,8 @@ export default function PublicMomentsGallery({
             </div>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
-            {filteredPhotos.map((ph, idx) => {
-              const info = SENDER_EVENT_INFO[ph.sender];
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+            {photos.map((ph, idx) => {
               const presetLabel = MOMENT_FILTER_MAP.get(ph.filter)?.label ?? ph.filter;
               const dlName = `angga-isra-${ph.sender}-${ph.guestName.replace(/[^a-zA-Z0-9_-]+/g, "_")}.jpg`;
               return (
@@ -393,14 +349,12 @@ export default function PublicMomentsGallery({
                     />
                   </button>
 
-                  {/* Top badge */}
                   <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
                     <span className="rounded-full border border-[#f0cf84]/35 bg-[#160c06]/82 px-2 py-0.5 font-mono text-[9.5px] text-[#fae6b6] backdrop-blur-sm">
                       {info.code} · {info.label}
                     </span>
                   </div>
 
-                  {/* Quick 1-click download button */}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -414,7 +368,6 @@ export default function PublicMomentsGallery({
                     ⬇
                   </button>
 
-                  {/* Bottom metadata strip */}
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0e0704]/95 via-[#0e0704]/72 to-transparent px-3 pb-2.5 pt-8">
                     <div className="truncate text-[13px] font-medium text-[#fae7b8]">
                       {ph.guestName}
@@ -446,8 +399,7 @@ export default function PublicMomentsGallery({
                   {activePhoto.guestName}
                 </div>
                 <div className="text-[11px] text-[#d6ba82]/78">
-                  {SENDER_EVENT_INFO[activePhoto.sender].code} ·{" "}
-                  {SENDER_EVENT_INFO[activePhoto.sender].label} ·{" "}
+                  {info.code} · {info.label} ·{" "}
                   {MOMENT_FILTER_MAP.get(activePhoto.filter)?.label ?? activePhoto.filter} ·{" "}
                   {formatTime(activePhoto.createdAt)}
                 </div>
@@ -468,13 +420,11 @@ export default function PublicMomentsGallery({
                 alt={activePhoto.caption || activePhoto.guestName}
                 className="max-h-[68dvh] w-auto max-w-full rounded-xl object-contain"
               />
-              {filteredPhotos.length > 1 && (
+              {photos.length > 1 && (
                 <>
                   <button
                     type="button"
-                    onClick={() =>
-                      setLightboxIdx((lightboxIdx - 1 + filteredPhotos.length) % filteredPhotos.length)
-                    }
+                    onClick={() => setLightboxIdx((lightboxIdx - 1 + photos.length) % photos.length)}
                     className="cursor-pointer absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-[#e3c076]/50 bg-[#1a0f08]/85 text-[#fae6b6] hover:bg-[#3a2412]"
                     aria-label="Sebelumnya"
                   >
@@ -482,7 +432,7 @@ export default function PublicMomentsGallery({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setLightboxIdx((lightboxIdx + 1) % filteredPhotos.length)}
+                    onClick={() => setLightboxIdx((lightboxIdx + 1) % photos.length)}
                     className="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full border border-[#e3c076]/50 bg-[#1a0f08]/85 text-[#fae6b6] hover:bg-[#3a2412]"
                     aria-label="Berikutnya"
                   >
@@ -494,7 +444,7 @@ export default function PublicMomentsGallery({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#d8b068]/20 px-4 py-3 sm:px-5">
               <div className="text-[12.5px] italic text-[#e5cfa0]/88">
-                {activePhoto.caption || `${lightboxIdx + 1} / ${filteredPhotos.length} momen`}
+                {activePhoto.caption || `${lightboxIdx + 1} / ${photos.length} momen`}
               </div>
               <button
                 type="button"
@@ -514,7 +464,7 @@ export default function PublicMomentsGallery({
         </div>
       )}
 
-      {/* Quick Upload Modal */}
+      {/* Quick Upload Modal (strictly locked to this QR code's event) */}
       {uploadOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#090402]/90 p-4 backdrop-blur-sm"
@@ -529,7 +479,7 @@ export default function PublicMomentsGallery({
                   Unggah Foto Momen
                 </h2>
                 <p className="mt-0.5 text-[12px] text-[#d5ba82]/78">
-                  Bagikan foto dari galeri HP ke album bersama 201 &amp; 202.
+                  Khusus album <strong className="text-[#fae6b6]">{info.code} · {info.label}</strong> ({info.dateLabel}).
                 </p>
               </div>
               <button
@@ -553,28 +503,6 @@ export default function PublicMomentsGallery({
                   className="mt-1.5 w-full rounded-xl border border-[#d8b068]/28 bg-[#120905] px-3.5 py-2.5 text-[13px] text-[#f6e5be] placeholder-[#c8ac74]/45 focus:border-[#f0cf84] focus:outline-none"
                 />
               </label>
-
-              <div>
-                <div className="mb-1.5 text-[11px] font-medium tracking-[0.1em] text-[#e2c68a]/85 uppercase">
-                  Acara
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["201", "202"] as const).map((code) => (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setUploadSender(code)}
-                      className={`cursor-pointer rounded-xl border px-3 py-2 text-[12px] transition ${
-                        uploadSender === code
-                          ? "border-[#f0cf84]/75 bg-[#3e2814] font-medium text-[#fff0c6]"
-                          : "border-[#d8b068]/24 bg-[#140b06] text-[#dfc692]/78"
-                      }`}
-                    >
-                      {code} · {SENDER_EVENT_INFO[code].label}
-                    </button>
-                  ))}
-                </div>
-              </div>
 
               <div>
                 <div className="mb-1.5 text-[11px] font-medium tracking-[0.1em] text-[#e2c68a]/85 uppercase">
